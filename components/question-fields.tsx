@@ -1,4 +1,5 @@
-import { formatChecklistText, toChecklist } from "@/lib/sql/checklist";
+import { ChecklistEditor } from "@/components/checklist-editor";
+import { toChecklist } from "@/lib/sql/checklist";
 import { QUESTION_CATEGORIES, QUESTION_DIFFICULTIES } from "@/lib/question-categories";
 
 export type QuestionDefaults = {
@@ -89,20 +90,11 @@ export function QuestionFields({
           required
         />
       </div>
-      <div className="field" style={{ gridColumn: "1 / -1" }}>
-        <label htmlFor={`${idPrefix}-checklist`}>Checklist (one per line: Label | regex)</label>
-        <textarea
-          id={`${idPrefix}-checklist`}
-          name="checklist"
-          rows={3}
-          className="mono"
-          placeholder={"Uses a JOIN | \\bJOIN\\b\nAvoids SELECT * | !SELECT\\s+\\*"}
-          defaultValue={formatChecklistText(toChecklist(question?.checklist))}
+      <div style={{ gridColumn: "1 / -1" }}>
+        <ChecklistEditor
+          idPrefix={idPrefix}
+          items={toChecklist(question?.checklist)}
         />
-        <p className="muted" style={{ fontSize: 11, margin: "4px 0 0" }}>
-          Each item is checked against the student&apos;s SQL (case-insensitive). Prefix the regex with ! to require
-          that it does NOT appear. All items must pass in addition to matching the result.
-        </p>
       </div>
       <div className="field">
         <label htmlFor={`${idPrefix}-hint`}>Hint</label>

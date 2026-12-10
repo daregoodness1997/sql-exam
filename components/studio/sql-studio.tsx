@@ -484,7 +484,7 @@ export function SqlStudio({
 
   return (
     <div className="studio-workspace">
-      <aside className="studio-sidebar">
+      <header className="studio-controls">
         <div className="studio-sidebar-head">
           <button className="button small" type="button" onClick={backToLobby}>
             ← Exams
@@ -498,74 +498,87 @@ export function SqlStudio({
           ) : (
             <span className="chip">Untimed</span>
           )}
+          <span className="studio-control-count">
+            {answeredCount} of {questions.length} answered
+          </span>
         </div>
 
         <div className="studio-progress">
           <div className="studio-progress-label">
+            <span>Exam progress</span>
             <span>
-              {answeredCount}/{questions.length} answered
-            </span>
-            <span>
-              {earned}/{totalPossible} pts
+              {earned}/{totalPossible} points
             </span>
           </div>
-          <div className="studio-progress-bar">
+          <div
+            className="studio-progress-bar"
+            role="progressbar"
+            aria-label="Exam progress"
+            aria-valuemin={0}
+            aria-valuemax={questions.length}
+            aria-valuenow={answeredCount}
+          >
             <span style={{ width: `${progress}%` }} />
           </div>
         </div>
 
-        <div className="studio-filters">
-          <input
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder="Search questions"
-            aria-label="Search questions"
-          />
-          <select
-            value={difficulty}
-            onChange={(event) => setDifficulty(event.target.value)}
-            aria-label="Filter by difficulty"
-          >
-            <option value="ALL">All levels</option>
-            <option value="Beginner">Beginner</option>
-            <option value="Intermediate">Intermediate</option>
-            <option value="Advanced">Advanced</option>
-          </select>
-        </div>
+        <div className="studio-control-navigation">
+          <div className="studio-filters">
+            <input
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Find a question"
+              aria-label="Search questions"
+            />
+            <select
+              value={difficulty}
+              onChange={(event) => setDifficulty(event.target.value)}
+              aria-label="Filter by difficulty"
+            >
+              <option value="ALL">All levels</option>
+              <option value="Beginner">Beginner</option>
+              <option value="Intermediate">Intermediate</option>
+              <option value="Advanced">Advanced</option>
+            </select>
+          </div>
 
-        <div className="studio-question-list">
-          {filteredQuestions.length === 0 ? (
-            <p className="muted studio-hint">No questions match this filter.</p>
-          ) : (
-            filteredQuestions.map((question) => {
-              const questionIndex = questions.indexOf(question);
-              const status = statuses[question.id];
-              const className = [
-                "studio-pill",
-                questionIndex === index ? "active" : "",
-                status?.passed ? "passed" : "",
-                status && status.attempts > 0 && !status.passed ? "attempted" : "",
-              ]
-                .filter(Boolean)
-                .join(" ");
-              return (
-                <button
-                  key={question.id}
-                  type="button"
-                  className={className}
-                  onClick={() => goTo(questionIndex)}
-                  title={`${question.title} (${question.difficulty})`}
-                >
-                  <span className="studio-pill-num">{question.position + 1}</span>
-                  <span className="studio-pill-title">{question.title}</span>
-                </button>
-              );
-            })
-          )}
+          <div className="studio-question-list" aria-label="Exam questions">
+            {filteredQuestions.length === 0 ? (
+              <p className="muted studio-hint">No questions match this filter.</p>
+            ) : (
+              filteredQuestions.map((question) => {
+                const questionIndex = questions.indexOf(question);
+                const status = statuses[question.id];
+                const className = [
+                  "studio-pill",
+                  questionIndex === index ? "active" : "",
+                  status?.passed ? "passed" : "",
+                  status && status.attempts > 0 && !status.passed ? "attempted" : "",
+                ]
+                  .filter(Boolean)
+                  .join(" ");
+                return (
+                  <button
+                    key={question.id}
+                    type="button"
+                    className={className}
+                    onClick={() => goTo(questionIndex)}
+                    title={`${question.title} (${question.difficulty})`}
+                    aria-current={questionIndex === index ? "step" : undefined}
+                  >
+                    <span className="studio-pill-num">{question.position + 1}</span>
+                    <span className="studio-pill-title">{question.title}</span>
+                  </button>
+                );
+              })
+            )}
+          </div>
         </div>
+      </header>
 
+      <aside className="studio-sidebar">
         <div className="studio-sidebar-section">
-          <h3>Schema explorer</h3>
+          <h3>Database schema</h3>
           <SchemaExplorer db={database} ready={engineState === "ready"} />
         </div>
       </aside>
@@ -586,52 +599,45 @@ export function SqlStudio({
 
         <p className="studio-prompt">{activeQuestion.prompt}</p>
 
-        <div className="studio-brief">
-          <section className="studio-brief-block">
-            <h4>Expected output</h4>
-            {expectedShape ? (
-              <>
-                <p>
-                  Your query should return{" "}
-                  <strong>
-                    {expectedShape.rowCount} row{expectedShape.rowCount === 1 ? "" : "s"}
-                  </strong>{" "}
-                  with {expectedShape.columns.length} column
-                  {expectedShape.columns.length === 1 ? "" : "s"}:
-                </p>
-                <div className="studio-brief-columns">
-                  {expectedShape.columns.map((column) => (
-                    <span className="chip mono" key={column}>
-                      {column}
-                    </span>
-                  ))}
-                </div>
-              </>
-            ) : (
-              <p className="muted">Loading the expected result shape…</p>
-            )}
-          </section>
-
-          <section className="studio-brief-block">
-            <h4>How this is graded</h4>
-            <ul className="studio-brief-list">
-              <li>Your result set must match the expected values and columns exactly.</li>
-              <li>
-                Row order{" "}
-                {activeQuestion.orderMatters
-                  ? "matters — include the right ORDER BY."
-                  : "does not matter."}
-              </li>
-              <li>
-                Worth {activeQuestion.points} point{activeQuestion.points === 1 ? "" : "s"}. You can
-                run and submit as many times as you like; only a passing attempt scores.
-              </li>
-              {activeQuestion.checklist.length > 0 ? (
-                <li>Your SQL must also satisfy every requirement in the checklist below.</li>
-              ) : null}
-            </ul>
-          </section>
+        <div className="studio-expectation">
+          <span className="studio-expectation-label">Expected output</span>
+          {expectedShape ? (
+            <>
+              <span>
+                {expectedShape.rowCount} row{expectedShape.rowCount === 1 ? "" : "s"}
+              </span>
+              <span className="studio-expectation-columns">
+                {expectedShape.columns.map((column) => (
+                  <span className="chip mono" key={column}>
+                    {column}
+                  </span>
+                ))}
+              </span>
+            </>
+          ) : (
+            <span className="muted">Loading expected output…</span>
+          )}
         </div>
+
+        <details className="studio-grading-details">
+          <summary>How grading works</summary>
+          <ul className="studio-brief-list">
+            <li>Your result set must match the expected values and columns exactly.</li>
+            <li>
+              Row order{" "}
+              {activeQuestion.orderMatters
+                ? "matters — include the right ORDER BY."
+                : "does not matter."}
+            </li>
+            <li>
+              This question is worth {activeQuestion.points} point
+              {activeQuestion.points === 1 ? "" : "s"}. Only a passing attempt scores.
+            </li>
+            {activeQuestion.checklist.length > 0 ? (
+              <li>Your SQL must also meet every listed requirement.</li>
+            ) : null}
+          </ul>
+        </details>
 
         {activeQuestion.checklist.length > 0 ? (
           <section className="studio-brief-block">
@@ -669,7 +675,7 @@ export function SqlStudio({
                 solution_q{activeQuestion.position + 1}.sql
               </span>
             </span>
-            <span className="font-normal text-slate-400">Ctrl / Cmd + Enter to run</span>
+            <span className="studio-editor-shortcut">Ctrl / Cmd + Enter to run</span>
           </div>
           <textarea
             value={draft}
@@ -745,9 +751,6 @@ export function SqlStudio({
         {submitError ? <div className="error">{submitError}</div> : null}
 
         <div className="studio-submit-row">
-          <div className="muted" style={{ fontSize: 12 }}>
-            Submitting grades every saved answer against the reference queries.
-          </div>
           <button className="button primary" type="button" onClick={() => setShowConfirm(true)}>
             Finish &amp; submit exam
           </button>
