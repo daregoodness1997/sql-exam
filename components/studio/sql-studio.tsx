@@ -236,6 +236,17 @@ export function SqlStudio({
     });
   }, [questions, search, difficulty]);
 
+  // Shape of the expected result (columns + row count only) so students know
+  // what their query should produce without revealing the answer values.
+  const expectedShape = useMemo(() => {
+    if (!activeQuestion || engineState !== "ready") return null;
+    const run = execute(activeQuestion.referenceSQL);
+    if (!run.ok) return null;
+    const last = run.results[run.results.length - 1];
+    if (!last) return null;
+    return { columns: last.columns, rowCount: last.values.length };
+  }, [activeQuestion, engineState, execute]);
+
   const goTo = useCallback((nextIndex: number) => {
     setIndex(nextIndex);
     setExecution(null);
@@ -571,20 +582,70 @@ export function SqlStudio({
 
         <p className="studio-prompt">{activeQuestion.prompt}</p>
 
+        <div className="studio-brief">
+          <section className="studio-brief-block">
+            <h4>Expected output</h4>
+            {expectedShape ? (
+              <>
+                <p>
+                  Your query should return{" "}
+                  <strong>
+                    {expectedShape.rowCount} row{expectedShape.rowCount === 1 ? "" : "s"}
+                  </strong>{" "}
+                  with {expectedShape.columns.length} column
+                  {expectedShape.columns.length === 1 ? "" : "s"}:
+                </p>
+                <div className="studio-brief-columns">
+                  {expectedShape.columns.map((column) => (
+                    <span className="chip mono" key={column}>
+                      {column}
+                    </span>
+                  ))}
+                </div>
+              </>
+            ) : (
+              <p className="muted">Loading the expected result shape…</p>
+            )}
+          </section>
+
+          <section className="studio-brief-block">
+            <h4>How this is graded</h4>
+            <ul className="studio-brief-list">
+              <li>Your result set must match the expected values and columns exactly.</li>
+              <li>
+                Row order{" "}
+                {activeQuestion.orderMatters
+                  ? "matters — include the right ORDER BY."
+                  : "does not matter."}
+              </li>
+              <li>
+                Worth {activeQuestion.points} point{activeQuestion.points === 1 ? "" : "s"}. You can
+                run and submit as many times as you like; only a passing attempt scores.
+              </li>
+              {activeQuestion.checklist.length > 0 ? (
+                <li>Your SQL must also satisfy every requirement in the checklist below.</li>
+              ) : null}
+            </ul>
+          </section>
+        </div>
+
         {activeQuestion.checklist.length > 0 ? (
-          <ul className="studio-checklist">
-            {activeQuestion.checklist.map((item, itemIndex) => {
-              const graded =
-                checklistResults?.questionId === activeQuestion.id
-                  ? checklistResults.items[itemIndex]
-                  : null;
-              return (
-                <li key={`${item.label}-${itemIndex}`} className={graded ? (graded.met ? "met" : "unmet") : ""}>
-                  <span aria-hidden>{graded ? (graded.met ? "☑" : "☐") : "◻"}</span> {item.label}
-                </li>
-              );
-            })}
-          </ul>
+          <section className="studio-brief-block">
+            <h4>Requirements checklist</h4>
+            <ul className="studio-checklist">
+              {activeQuestion.checklist.map((item, itemIndex) => {
+                const graded =
+                  checklistResults?.questionId === activeQuestion.id
+                    ? checklistResults.items[itemIndex]
+                    : null;
+                return (
+                  <li key={`${item.label}-${itemIndex}`} className={graded ? (graded.met ? "met" : "unmet") : ""}>
+                    <span aria-hidden>{graded ? (graded.met ? "☑" : "☐") : "◻"}</span> {item.label}
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
         ) : null}
 
         {activeQuestion.hint ? (

@@ -934,6 +934,62 @@ tr:last-child td {
   font-size: 14px;
 }
 
+.studio-brief {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.studio-brief-block {
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  background: var(--bg-elevated);
+  padding: 12px 14px;
+  margin-top: 0;
+}
+
+section.studio-brief-block + section.studio-brief-block {
+  margin-top: 0;
+}
+
+.studio-main > .studio-brief-block {
+  margin-top: 12px;
+}
+
+.studio-brief-block h4 {
+  margin: 0 0 8px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #93a4bc;
+}
+
+.studio-brief-block p {
+  margin: 0 0 8px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: #cbd5e1;
+}
+
+.studio-brief-columns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.studio-brief-list {
+  list-style: disc;
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 5px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #cbd5e1;
+}
+
 .studio-checklist {
   list-style: none;
   margin: 0 0 12px;
