@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { AppHeader } from "@/components/app-header";
 import { ConfirmSubmitButton } from "@/components/confirm-submit-button";
 import { QuestionFields } from "@/components/question-fields";
-import { SignOutButton } from "@/components/sign-out-button";
 import { requireRole, roleLabel } from "@/lib/auth/rbac";
 import { prisma } from "@/lib/db";
 import { Role } from "@/lib/generated/prisma/enums";
@@ -37,27 +37,44 @@ export default async function ExamEditorPage({
   const isAdmin = profile.role === Role.ADMIN;
 
   return (
-    <main className="page">
-      <header className="topbar">
-        <div className="brand">
-          <span className="brand-mark">SF</span>
+    <>
+      <AppHeader
+        name={profile.name}
+        role={profile.role}
+        roleLabel={roleLabel(profile.role)}
+        isStaff
+        active="admin"
+      />
+      <main className="page space-y-6">
+        <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
           <div>
-            <h1>{exam.code}</h1>
-            <p>{exam.title} · {exam.course}</p>
+            <div className="mb-2 flex items-center gap-2">
+              <span className="rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 font-mono text-xs font-bold text-indigo-700">
+                {exam.code}
+              </span>
+              {exam.status === "PUBLISHED" ? (
+                <span className="chip good-chip">
+                  <span className="status-dot bg-emerald-500" />
+                  Published
+                </span>
+              ) : (
+                <span className="chip">
+                  <span className="status-dot bg-slate-400" />
+                  Draft
+                </span>
+              )}
+            </div>
+            <h1 className="text-2xl font-bold text-[#111827] sm:text-3xl">{exam.title}</h1>
+            <p className="hero-sub">{exam.course}</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <Link className="button" href="/admin/bank">Question bank</Link>
+            <Link className="button" href={`/admin/questions?examId=${exam.id}`}>
+              Manage questions
+            </Link>
+            <Link className="button primary" href="/admin">Admin Console</Link>
           </div>
         </div>
-        <div className="topbar-actions">
-          <span className={isAdmin ? "chip admin" : "chip instructor"}>
-            {roleLabel(profile.role)}
-          </span>
-          <Link className="button small" href="/admin">Admin</Link>
-          <Link className="button small" href="/admin/bank">Question bank</Link>
-          <Link className="button small" href={`/admin/questions?examId=${exam.id}`}>
-            Manage questions
-          </Link>
-          <SignOutButton />
-        </div>
-      </header>
 
       <section className="panel">
         <div className="inline-form">
@@ -98,7 +115,7 @@ export default async function ExamEditorPage({
         </div>
       </section>
 
-      <div className="grid two" style={{ marginTop: 16 }}>
+      <div className="grid two">
         <section className="panel">
           <div className="section-title" style={{ marginTop: 0 }}>
             <div>
@@ -214,7 +231,7 @@ export default async function ExamEditorPage({
       </details>
 
       {exam.questions.length === 0 ? (
-        <div className="panel" style={{ marginTop: 16 }}>
+        <div className="panel">
           <p className="muted" style={{ margin: 0 }}>
             No questions yet. Add one above or import from the question bank.
           </p>
@@ -254,6 +271,7 @@ export default async function ExamEditorPage({
           </table>
         </div>
       )}
-    </main>
+      </main>
+    </>
   );
 }

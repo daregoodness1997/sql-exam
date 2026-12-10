@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { CheckCircle2, Clock, Play } from "lucide-react";
 import type { Database, SqlJsStatic } from "sql.js";
 import { evaluateChecklist, type ChecklistResult } from "@/lib/sql/checklist";
 import { compareResultSets } from "@/lib/sql/grade";
@@ -490,7 +491,10 @@ export function SqlStudio({
           </button>
           <span className="chip mono">{activeExam.code}</span>
           {activeExam.durationMinutes > 0 ? (
-            <span className={`chip ${remaining <= 60 ? "bad-chip" : ""}`}>{formatTime(remaining)}</span>
+            <span className={`chip mono ${remaining <= 60 ? "bad-chip" : "warn-chip"}`}>
+              <Clock className="h-3.5 w-3.5" />
+              {formatTime(remaining)}
+            </span>
           ) : (
             <span className="chip">Untimed</span>
           )}
@@ -657,8 +661,15 @@ export function SqlStudio({
 
         <div className="studio-editor">
           <div className="studio-editor-bar">
-            <span>SQL editor</span>
-            <span className="muted">Ctrl / Cmd + Enter to run</span>
+            <span className="flex items-center gap-2">
+              <span className="editor-dot bg-rose-400" />
+              <span className="editor-dot bg-amber-400" />
+              <span className="editor-dot bg-emerald-400" />
+              <span className="ml-2 font-mono text-xs font-semibold text-slate-600">
+                solution_q{activeQuestion.position + 1}.sql
+              </span>
+            </span>
+            <span className="font-normal text-slate-400">Ctrl / Cmd + Enter to run</span>
           </div>
           <textarea
             value={draft}
@@ -681,13 +692,15 @@ export function SqlStudio({
 
         <div className="studio-actions">
           <button
-            className="button"
+            className="button accent"
             type="button"
             onClick={() => setExecution(execute(draft.trim()))}
           >
+            <Play className="h-3 w-3 fill-current" />
             Run query
           </button>
           <button className="button primary" type="button" onClick={submitQuestion}>
+            <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
             Submit for grading
           </button>
           <div className="studio-nav">

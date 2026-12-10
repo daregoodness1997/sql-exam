@@ -1,6 +1,5 @@
-import Link from "next/link";
 import { SqlStudio } from "@/components/studio/sql-studio";
-import { SignOutButton } from "@/components/sign-out-button";
+import { AppHeader } from "@/components/app-header";
 import { canManageExams, requireProfile, roleLabel } from "@/lib/auth/rbac";
 import { prisma } from "@/lib/db";
 import { ExamStatus } from "@/lib/generated/prisma/enums";
@@ -8,10 +7,6 @@ import { toChecklist } from "@/lib/sql/checklist";
 import type { StudioExam } from "@/lib/sql/types";
 
 export const dynamic = "force-dynamic";
-
-function roleClass(role: string) {
-  return role === "ADMIN" ? "chip admin" : role === "INSTRUCTOR" ? "chip instructor" : "chip student";
-}
 
 export default async function StudioPage({
   searchParams,
@@ -53,30 +48,13 @@ export default async function StudioPage({
 
   return (
     <main className="studio-shell">
-      <div className="studio-bar">
-        <div className="studio-bar-left">
-          <Link className="button small" href="/">
-            ← Dashboard
-          </Link>
-          <div className="brand">
-            <span className="brand-mark">SF</span>
-            <div>
-              <h1>SQLForge Studio</h1>
-              <p>In-browser SQLite · graded against reference queries</p>
-            </div>
-          </div>
-        </div>
-        <div className="topbar-actions">
-          <span className={roleClass(profile.role)}>{roleLabel(profile.role)}</span>
-          <span className="chip">{profile.name}</span>
-          {isStaff ? (
-            <Link className="button small" href="/admin">
-              Admin
-            </Link>
-          ) : null}
-          <SignOutButton />
-        </div>
-      </div>
+      <AppHeader
+        name={profile.name}
+        role={profile.role}
+        roleLabel={roleLabel(profile.role)}
+        isStaff={isStaff}
+        active="studio"
+      />
       <div className="studio-body">
         <SqlStudio exams={studioExams} initialExamId={requestedExamId} />
       </div>

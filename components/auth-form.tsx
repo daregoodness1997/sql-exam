@@ -50,7 +50,7 @@ export function AuthForm({ mode }: { mode: Mode }) {
           : "Use your Neon Auth account to reach exams and role-protected tools."}
       </p>
 
-      {error ? <p className="error">{error}</p> : null}
+      {error ? <p className="error mb-4">{error}</p> : null}
 
       <form onSubmit={handleSubmit}>
         {isSignUp ? (
@@ -91,7 +91,11 @@ export function AuthForm({ mode }: { mode: Mode }) {
           />
         </div>
 
-        <button className="button primary" type="submit" disabled={pending} style={{ width: "100%" }}>
+        <button
+          className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-[#111827] px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-600 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
+          type="submit"
+          disabled={pending}
+        >
           {pending ? "Working…" : isSignUp ? "Create account" : "Sign in"}
         </button>
       </form>

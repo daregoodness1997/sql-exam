@@ -1,7 +1,7 @@
 import Link from "next/link";
+import { AppHeader } from "@/components/app-header";
 import { ConfirmSubmitButton } from "@/components/confirm-submit-button";
 import { QuestionFields } from "@/components/question-fields";
-import { SignOutButton } from "@/components/sign-out-button";
 import { requireRole, roleLabel } from "@/lib/auth/rbac";
 import { prisma } from "@/lib/db";
 import { Role } from "@/lib/generated/prisma/enums";
@@ -46,25 +46,30 @@ export default async function BankPage({
   });
 
   return (
-    <main className="page">
-      <header className="topbar">
-        <div className="brand">
-          <span className="brand-mark">SF</span>
+    <>
+      <AppHeader
+        name={profile.name}
+        role={profile.role}
+        roleLabel={roleLabel(profile.role)}
+        isStaff
+        active="bank"
+      />
+      <main className="page space-y-6">
+        <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
           <div>
-            <h1>Question bank</h1>
-            <p>{roleLabel(profile.role)} access · reusable questions for any exam</p>
+            <h1 className="hero-title">
+              SQL Question <span className="accent">Bank</span>
+            </h1>
+            <p className="hero-sub">
+              Reusable SQL assessment prompts with automated test assertions. Edit a bank
+              item once, then add a copy to as many exams as you need.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <Link className="button" href="/admin/questions">Manage questions</Link>
+            <Link className="button primary" href="/admin">Admin Console</Link>
           </div>
         </div>
-        <div className="topbar-actions">
-          <span className={profile.role === "ADMIN" ? "chip admin" : "chip instructor"}>
-            {roleLabel(profile.role)}
-          </span>
-          <Link className="button small" href="/admin">Admin</Link>
-          <Link className="button small" href="/admin/questions">Manage questions</Link>
-          <Link className="button small" href="/">Dashboard</Link>
-          <SignOutButton />
-        </div>
-      </header>
 
       {targetExam ? (
         <section className="panel">
@@ -84,13 +89,13 @@ export default async function BankPage({
       ) : (
         <section className="panel">
           <p className="muted" style={{ margin: 0 }}>
-            No exams exist yet. <Link href="/admin">Create an exam</Link> before adding bank
+            No exams exist yet. <Link className="table-link" href="/admin">Create an exam</Link> before adding bank
             questions to one.
           </p>
         </section>
       )}
 
-      <details className="panel question-editor" open style={{ marginTop: 16 }}>
+      <details className="panel question-editor" open>
         <summary>
           <strong>Add to question bank</strong>
           <span className="muted"> · saved independently of any exam</span>
@@ -103,7 +108,7 @@ export default async function BankPage({
         </form>
       </details>
 
-      <section className="panel" style={{ marginTop: 16 }}>
+      <section className="panel">
         <form method="get" action="/admin/bank" className="inline-form">
           <input
             name="q"
@@ -210,6 +215,7 @@ export default async function BankPage({
           ))}
         </div>
       )}
-    </main>
+      </main>
+    </>
   );
 }

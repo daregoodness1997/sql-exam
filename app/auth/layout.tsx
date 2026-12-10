@@ -3,13 +3,17 @@ import Link from "next/link";
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="auth-shell">
-      <Link href="/" className="brand" style={{ alignSelf: "center" }}>
-        <span className="brand-mark">SF</span>
+      <Link href="/" className="flex items-center justify-center gap-3 self-center">
+        <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#111827] font-bold tracking-tight text-white shadow-xs">
+          SF
+        </span>
         <span>
-          <h1 style={{ margin: 0, fontSize: 16 }}>SQLForge</h1>
-          <p style={{ margin: 0, color: "var(--muted)", fontSize: 11 }}>
-            Neon Postgres · Neon Auth
-          </p>
+          <span className="block text-lg font-bold tracking-tight text-[#111827]">
+            SQLForge
+          </span>
+          <span className="block text-[11px] font-medium text-slate-500">
+            SQL Assessment Suite · Neon Postgres + Neon Auth
+          </span>
         </span>
       </Link>
       {children}

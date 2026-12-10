@@ -13,7 +13,10 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body>
+        <div className="grid-overlay" aria-hidden />
+        {children}
+      </body>
     </html>
   );
 }

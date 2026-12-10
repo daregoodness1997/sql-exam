@@ -1,7 +1,7 @@
 import Link from "next/link";
+import { AppHeader } from "@/components/app-header";
 import { ConfirmSubmitButton } from "@/components/confirm-submit-button";
 import { QuestionFields } from "@/components/question-fields";
-import { SignOutButton } from "@/components/sign-out-button";
 import { requireRole, roleLabel } from "@/lib/auth/rbac";
 import { prisma } from "@/lib/db";
 import { Role } from "@/lib/generated/prisma/enums";
@@ -27,26 +27,28 @@ export default async function QuestionsPage({
 
   if (exams.length === 0) {
     return (
-      <main className="page">
-        <header className="topbar">
-          <div className="brand">
-            <span className="brand-mark">SF</span>
-            <div>
-              <h1>Question manager</h1>
-              <p>Create an exam first, then add questions to it.</p>
-            </div>
+      <>
+        <AppHeader
+          name={profile.name}
+          role={profile.role}
+          roleLabel={roleLabel(profile.role)}
+          isStaff
+          active="admin"
+        />
+        <main className="page">
+          <div className="mb-6">
+            <h1 className="hero-title">
+              Question <span className="accent">Manager</span>
+            </h1>
+            <p className="hero-sub">Create an exam first, then add questions to it.</p>
           </div>
-          <div className="topbar-actions">
-            <Link className="button small" href="/admin">Admin</Link>
-            <SignOutButton />
+          <div className="panel">
+            <p className="muted" style={{ margin: 0 }}>
+              No exams exist yet. <Link className="table-link" href="/admin">Create an exam</Link> before adding questions.
+            </p>
           </div>
-        </header>
-        <div className="panel">
-          <p className="muted" style={{ margin: 0 }}>
-            No exams exist yet. <Link href="/admin">Create an exam</Link> before adding questions.
-          </p>
-        </div>
-      </main>
+        </main>
+      </>
     );
   }
 
@@ -58,26 +60,27 @@ export default async function QuestionsPage({
   });
 
   return (
-    <main className="page">
-      <header className="topbar">
-        <div className="brand">
-          <span className="brand-mark">SF</span>
+    <>
+      <AppHeader
+        name={profile.name}
+        role={profile.role}
+        roleLabel={roleLabel(profile.role)}
+        isStaff
+        active="admin"
+      />
+      <main className="page space-y-6">
+        <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
           <div>
-            <h1>Question manager</h1>
-            <p>
-              {roleLabel(profile.role)} access · CRUD for questions in every exam
-            </p>
+            <h1 className="hero-title">
+              Question <span className="accent">Manager</span>
+            </h1>
+            <p className="hero-sub">CRUD for the questions in every exam, graded against reference SQL.</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <Link className="button" href="/admin/bank">Question bank</Link>
+            <Link className="button primary" href="/admin">Admin Console</Link>
           </div>
         </div>
-        <div className="topbar-actions">
-          <span className={profile.role === "ADMIN" ? "chip admin" : "chip instructor"}>
-            {roleLabel(profile.role)}
-          </span>
-          <Link className="button small" href="/admin">Admin</Link>
-          <Link className="button small" href="/">Dashboard</Link>
-          <SignOutButton />
-        </div>
-      </header>
 
       <section className="panel">
         <form method="get" action="/admin/questions" className="inline-form">
@@ -97,7 +100,7 @@ export default async function QuestionsPage({
         </form>
       </section>
 
-      <details className="panel question-editor" open style={{ marginTop: 16 }}>
+      <details className="panel question-editor" open>
         <summary>
           <strong>Add question</strong>
           <span className="muted"> · {selectedExam.code}</span>
@@ -179,6 +182,7 @@ export default async function QuestionsPage({
           ))}
         </div>
       )}
-    </main>
+      </main>
+    </>
   );
 }
