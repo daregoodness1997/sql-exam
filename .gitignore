@@ -1,0 +1,8 @@
+.neon
+node_modules/
+.env.local
+.env
+.next/
+lib/generated/prisma/
+*.tsbuildinfo
+.DS_Store

@@ -1,0 +1,3233 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SQLForge — Interactive SQL Assessment & Studio</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Load sql.js (SQLite compiled to WebAssembly) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.3/sql-wasm.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            slate: {
+              850: '#151e2e',
+              925: '#0c121e',
+              950: '#080c14',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    /* Custom subtle scrollbars for developer IDE look */
+    ::-webkit-scrollbar {
+      width: 7px;
+      height: 7px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0f172a;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #475569;
+    }
+    .editor-textarea {
+      tab-size: 2;
+      -moz-tab-size: 2;
+      line-height: 1.6;
+    }
+    @keyframes pulse-subtle {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.6; }
+    }
+    .animate-pulse-subtle {
+      animation: pulse-subtle 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+    }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-200 font-sans antialiased min-h-screen flex flex-col selection:bg-emerald-500/30 selection:text-emerald-200">
+
+  <!-- Loading Screen Overlay -->
+  <div id="loading-overlay" class="fixed inset-0 z-50 bg-slate-950 flex flex-col items-center justify-center p-6">
+    <div class="w-12 h-12 rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center mb-4">
+      <svg class="w-6 h-6 text-emerald-400 animate-spin" fill="none" viewBox="0 0 24 24">
+        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+      </svg>
+    </div>
+    <h2 class="text-lg font-semibold text-white">Initializing SQLite WebAssembly Engine...</h2>
+    <p class="text-sm text-slate-400 mt-1 text-center max-w-md">Loading in-browser database runtime and seeding University Academic schema.</p>
+    <p id="loading-error" class="hidden mt-4 text-xs text-rose-400 bg-rose-950/60 border border-rose-800 px-4 py-2 rounded-lg"></p>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Top Navigation Header -->
+  <header class="bg-slate-900/90 backdrop-blur-md border-b border-slate-800 sticky top-0 z-30">
+    <div class="max-w-[1600px] mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <!-- Brand -->
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-lg bg-gradient-to-br from-emerald-500 to-cyan-600 flex items-center justify-center shadow-lg shadow-emerald-950">
+          <svg class="w-5 h-5 text-slate-950 font-bold" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <ellipse cx="12" cy="5" rx="9" ry="3"></ellipse>
+            <path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"></path>
+            <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"></path>
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="font-bold text-base sm:text-lg tracking-tight text-white">SQLForge</h1>
+            <span class="text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">SQLite 3 WASM</span>
+          </div>
+          <p class="text-xs text-slate-400 hidden sm:block" id="test-subtitle">CS-302 Database Systems • Exam & Assessment Portal</p>
+        </div>
+      </div>
+
+      <!-- Mode Switcher Tabs -->
+      <div class="flex items-center bg-slate-950 p-1 rounded-xl border border-slate-800">
+        <button id="tab-lobby" onclick="switchMode('lobby')" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all flex items-center gap-1.5 bg-slate-800 text-emerald-400 shadow-sm">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"></path>
+          </svg>
+          <span>Exam Lobby</span>
+        </button>
+        <button id="tab-student" onclick="switchMode('student')" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all flex items-center gap-1.5 text-slate-400 hover:text-slate-200">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path d="M12 14l9-5-9-5-9 5 9 5z"></path>
+            <path d="M12 14l6.16-3.422a12.083 12.083 0 01.665 6.479A11.952 11.952 0 0012 20.055a11.952 11.952 0 00-6.824-2.998 12.078 12.078 0 01.665-6.479L12 14z"></path>
+          </svg>
+          <span>Take Exam</span>
+        </button>
+        <button id="tab-instructor" onclick="requestInstructorMode()" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all flex items-center gap-1.5 text-slate-400 hover:text-slate-200">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path>
+            <circle cx="12" cy="12" r="3"></circle>
+          </svg>
+          <span>Admin / Exam Generator</span>
+          <span id="admin-lock-icon" class="hidden text-amber-400 text-xs">🔒</span>
+        </button>
+      </div>
+
+      <!-- Right Status & Report Trigger -->
+      <div class="flex items-center gap-2.5">
+        <!-- Timer Pill (shown when exam is active & timed) -->
+        <div id="timer-badge" class="hidden items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-300 font-mono text-xs font-semibold">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="10"></circle>
+            <polyline points="12 6 12 12 16 14"></polyline>
+          </svg>
+          <span id="timer-display">45:00</span>
+        </div>
+
+        <!-- Live Score / Progress Badge -->
+        <div class="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-slate-800/80 border border-slate-700/80">
+          <span class="text-xs text-slate-400" id="header-score-label">Status:</span>
+          <span id="header-score" class="font-mono text-xs sm:text-sm font-bold text-emerald-400">Lobby</span>
+        </div>
+
+        <button onclick="openSummaryModal()" class="px-3 py-1.5 rounded-lg bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 text-xs font-medium transition flex items-center gap-1.5">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+          </svg>
+          <span class="hidden md:inline">Transcript</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ===================================================================== -->
+  <!-- MODE 0: STUDENT EXAM LOBBY (HOME / LANDING VIEW)                      -->
+  <!-- ===================================================================== -->
+  <main id="view-lobby" class="flex-1 max-w-[1440px] w-full mx-auto p-4 sm:p-6 flex flex-col gap-6">
+    <!-- Hero & Student Registration Banner -->
+    <section class="bg-gradient-to-br from-slate-900 via-slate-900 to-indigo-950/40 border border-slate-800 rounded-2xl p-5 sm:p-7 shadow-xl">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+        <div class="lg:col-span-7 space-y-2.5">
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs font-medium">
+            <span>● Live In-Browser SQLite Assessment Environment</span>
+          </div>
+          <h2 class="text-2xl sm:text-3xl font-bold text-white tracking-tight">Student SQL Examination Lobby</h2>
+          <p class="text-sm text-slate-300 leading-relaxed max-w-2xl">
+            Enter your student credentials below, choose a published examination from your instructor, or load a custom exam using an <strong>Exam Access Code / Shareable Link</strong>.
+          </p>
+
+          <!-- Student Credentials Inputs -->
+          <div class="pt-3 grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-xl">
+            <div>
+              <label for="lobby-student-name" class="block text-xs font-semibold text-slate-300 mb-1">Student Full Name *</label>
+              <input id="lobby-student-name" type="text" placeholder="e.g. Ada Lovelace" oninput="syncStudentIdentity('lobby')"
+                class="w-full bg-slate-950 border border-slate-700 focus:border-emerald-500 focus:outline-none rounded-xl px-3.5 py-2.5 text-sm text-white placeholder:text-slate-600" />
+            </div>
+            <div>
+              <label for="lobby-student-id" class="block text-xs font-semibold text-slate-300 mb-1">Student ID / Matric No *</label>
+              <input id="lobby-student-id" type="text" placeholder="e.g. STU-2026-042" oninput="syncStudentIdentity('lobby')"
+                class="w-full bg-slate-950 border border-slate-700 focus:border-emerald-500 focus:outline-none rounded-xl px-3.5 py-2.5 text-sm font-mono text-white placeholder:text-slate-600" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Join via Exam Code / Shareable Payload Card -->
+        <div class="lg:col-span-5 bg-slate-950/90 border border-slate-800 rounded-xl p-4 sm:p-5 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-bold text-white flex items-center gap-2">
+              <span class="text-cyan-400">🔑</span> Join by Exam Code or Link
+            </h3>
+            <span class="text-[11px] text-slate-500 font-mono">Instant Load</span>
+          </div>
+          <p class="text-xs text-slate-400">
+            Have an access code (e.g. <code class="text-cyan-300">SQL-MID-2026</code>), a shareable exam link, or an exported exam JSON file from your instructor?
+          </p>
+          <div class="flex gap-2">
+            <input id="join-exam-input" type="text" placeholder="Paste Exam Code or Share Link..."
+              class="flex-1 bg-slate-900 border border-slate-700 focus:border-cyan-500 focus:outline-none rounded-lg px-3 py-2 text-xs font-mono text-white placeholder:text-slate-600" />
+            <button onclick="joinExamByCodeOrLink()" class="px-4 py-2 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-slate-950 font-semibold text-xs transition shrink-0">
+              Load Exam
+            </button>
+          </div>
+          <div class="flex items-center justify-between pt-1 border-t border-slate-800/80 text-xs">
+            <label class="text-slate-400 hover:text-emerald-300 cursor-pointer flex items-center gap-1.5 transition">
+              <span>📂 Import Exam File (.json)</span>
+              <input type="file" accept=".json" onchange="importExamForStudentJSON(event)" class="hidden" />
+            </label>
+            <button onclick="startFullPracticeBank()" class="text-indigo-400 hover:text-indigo-300 font-medium transition">
+              Practice All 100 Qs →
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Published Exams Grid -->
+    <section class="space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h3 class="text-base sm:text-lg font-bold text-white">Available Examinations</h3>
+          <p class="text-xs text-slate-400">Select an exam below to launch the dedicated SQL testing environment.</p>
+        </div>
+        <button onclick="requestInstructorMode()" class="px-3.5 py-2 rounded-xl bg-indigo-600/20 hover:bg-indigo-600/30 text-indigo-300 border border-indigo-500/40 text-xs font-semibold transition flex items-center gap-1.5">
+          <span>+ Create New Exam (Admin)</span>
+        </button>
+      </div>
+
+      <div id="lobby-exams-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <!-- Populated dynamically with published exams -->
+      </div>
+    </section>
+
+    <!-- Recent Completed Attempts History -->
+    <section id="lobby-history-section" class="hidden bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-3">
+      <div class="flex items-center justify-between">
+        <h3 class="text-sm font-bold text-white">Your Completed Exam Submissions</h3>
+        <span class="text-xs text-slate-400" id="history-count-label">0 submissions</span>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left text-xs">
+          <thead class="text-slate-400 border-b border-slate-800">
+            <tr>
+              <th class="py-2 px-3">Exam Title</th>
+              <th class="py-2 px-3">Student</th>
+              <th class="py-2 px-3">Score</th>
+              <th class="py-2 px-3">Result</th>
+              <th class="py-2 px-3">Submitted</th>
+              <th class="py-2 px-3 text-right">Transcript</th>
+            </tr>
+          </thead>
+          <tbody id="lobby-history-body" class="divide-y divide-slate-800/60"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <!-- ===================================================================== -->
+  <!-- MODE 1: STUDENT EXAM-TAKING WORKSPACE                                 -->
+  <!-- ===================================================================== -->
+  <main id="view-student" class="hidden flex-1 max-w-[1600px] w-full mx-auto p-3 sm:p-4 flex-col gap-3">
+    
+    <!-- Dedicated Exam Header & Control Strip -->
+    <section class="bg-slate-900 border border-slate-800 rounded-xl p-3 flex flex-wrap items-center justify-between gap-3 shadow-sm">
+      <div class="flex flex-wrap items-center gap-3">
+        <button onclick="switchMode('lobby')" class="px-2.5 py-1.5 rounded-lg bg-slate-850 hover:bg-slate-800 text-slate-300 border border-slate-700 text-xs font-medium transition">
+          ← Lobby
+        </button>
+        <div>
+          <div class="flex items-center gap-2">
+            <h2 id="active-exam-title" class="text-sm sm:text-base font-bold text-white">Midterm Exam: Core SQL & Joins</h2>
+            <span id="active-exam-code" class="text-[11px] font-mono px-2 py-0.5 rounded bg-cyan-500/10 text-cyan-300 border border-cyan-500/20">SQL-MID-2026</span>
+            <span id="active-exam-mode-badge" class="text-[11px] font-mono px-2 py-0.5 rounded bg-indigo-500/10 text-indigo-300 border border-indigo-500/20">Exam Mode</span>
+          </div>
+          <div class="flex flex-wrap items-center gap-3 mt-1 text-xs text-slate-400">
+            <span>Candidate: <strong id="exam-candidate-display" class="text-slate-200">Anonymous Student</strong></span>
+            <span>•</span>
+            <span>Pass Mark: <strong id="exam-pass-mark-display" class="text-slate-200">70%</strong></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Exam Progress & Finish Exam CTA -->
+      <div class="flex flex-wrap items-center gap-3 ml-auto">
+        <div class="flex items-center gap-2">
+          <span id="progress-text" class="text-xs text-slate-300 font-medium">0 of 15 Answered</span>
+          <div class="w-24 sm:w-32 h-2 bg-slate-800 rounded-full overflow-hidden">
+            <div id="progress-bar" class="h-full bg-gradient-to-r from-emerald-500 to-cyan-400 transition-all duration-300" style="width: 0%"></div>
+          </div>
+        </div>
+        <button onclick="resetDatabase(true)" title="Restore original tables if modified" class="text-xs text-slate-400 hover:text-amber-300 flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-850 hover:bg-slate-800 border border-slate-700/70 transition">
+          <span>Reset DB</span>
+        </button>
+        <button id="btn-finish-exam" onclick="confirmFinishExam()" class="px-4 py-2 rounded-lg bg-gradient-to-r from-emerald-500 to-cyan-500 hover:from-emerald-400 hover:to-cyan-400 text-slate-950 font-bold text-xs sm:text-sm shadow-lg shadow-emerald-950/60 transition flex items-center gap-1.5">
+          <span>🏁 Finish & Submit Exam</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- Main Split-Pane Workspace -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 flex-1 items-start">
+      
+      <!-- LEFT PANE: Exam Question Navigator, Prompt & Schema Explorer (5 cols on lg) -->
+      <div class="lg:col-span-5 flex flex-col gap-4">
+        
+        <!-- Exam Question Navigator Card -->
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-3 flex flex-col gap-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Exam Questions</span>
+              <span id="question-count-badge" class="text-[11px] font-mono px-2 py-0.5 rounded bg-slate-800 text-cyan-300">15 Questions</span>
+            </div>
+            <!-- Legend -->
+            <div class="flex items-center gap-2 text-[10px] text-slate-400">
+              <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-emerald-400"></span>Submitted</span>
+              <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-cyan-400"></span>Drafted</span>
+              <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-amber-400"></span>Flagged</span>
+            </div>
+          </div>
+
+          <!-- Optional filter bar (visible when practicing full bank) -->
+          <div id="practice-filter-bar" class="hidden grid-cols-2 sm:grid-cols-3 gap-1.5">
+            <input id="filter-search" type="text" placeholder="Search # or title..." oninput="renderQuestionPills()"
+              class="bg-slate-950 border border-slate-800 focus:border-cyan-500 focus:outline-none rounded-lg px-2.5 py-1 text-xs text-slate-200 placeholder:text-slate-600" />
+            <select id="filter-module" onchange="renderQuestionPills()" class="bg-slate-950 border border-slate-800 focus:border-cyan-500 focus:outline-none rounded-lg px-2 py-1 text-xs text-slate-300">
+              <option value="ALL">All 10 Modules</option>
+              <option value="1. Basic SELECT & Filtering">M1: SELECT & Filter</option>
+              <option value="2. Pattern Matching, NULLs & Sorting">M2: LIKE, NULL & Sort</option>
+              <option value="3. Scalar Functions & CASE">M3: Functions & CASE</option>
+              <option value="4. Aggregate Functions">M4: Aggregations</option>
+              <option value="5. GROUP BY & HAVING">M5: GROUP BY & HAVING</option>
+              <option value="6. INNER JOINs & Multi-Table">M6: INNER JOINs</option>
+              <option value="7. LEFT JOINs, Self & Anti-Joins">M7: LEFT & Self Joins</option>
+              <option value="8. Subqueries (IN, EXISTS, Scalar)">M8: Subqueries</option>
+              <option value="9. Set Operations & CTEs">M9: Set Ops & CTEs</option>
+              <option value="10. Window Functions & Analytics">M10: Window Functions</option>
+            </select>
+            <select id="filter-difficulty" onchange="renderQuestionPills()" class="bg-slate-950 border border-slate-800 focus:border-cyan-500 focus:outline-none rounded-lg px-2 py-1 text-xs text-slate-300">
+              <option value="ALL">All Levels</option>
+              <option value="Beginner">Beginner</option>
+              <option value="Intermediate">Intermediate</option>
+              <option value="Advanced">Advanced</option>
+            </select>
+          </div>
+
+          <!-- Question Number Grid -->
+          <div id="question-pills" class="grid grid-cols-8 sm:grid-cols-10 gap-1 max-h-36 overflow-y-auto pr-1 pt-0.5">
+            <!-- Populated dynamically -->
+          </div>
+        </div>
+
+        <!-- Active Challenge Prompt Card -->
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 sm:p-5 flex flex-col gap-3 shadow-sm">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <div class="flex flex-wrap items-center gap-2 mb-1">
+                <span id="q-number" class="text-xs font-mono font-semibold text-cyan-400">QUESTION 1 OF 15</span>
+                <span id="q-category" class="text-[11px] px-2 py-0.5 rounded-full font-medium bg-indigo-500/10 text-indigo-300 border border-indigo-500/20">Module 1</span>
+                <span id="q-difficulty" class="text-[11px] px-2 py-0.5 rounded-full font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">Beginner</span>
+                <span id="q-points" class="text-[11px] font-mono px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">10 pts</span>
+              </div>
+              <h2 id="q-title" class="text-base sm:text-lg font-bold text-white">Loading Challenge...</h2>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button id="btn-flag-q" onclick="toggleFlagQuestion()" title="Flag question for review" class="px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-800 hover:bg-amber-500/20 text-slate-400 hover:text-amber-300 border border-slate-700 transition">
+                🚩 Flag
+              </button>
+              <div id="q-status-badge"></div>
+            </div>
+          </div>
+
+          <div id="q-prompt" class="text-sm text-slate-300 leading-relaxed space-y-2 border-t border-slate-800/80 pt-3">
+            <!-- Prompt text -->
+          </div>
+
+          <!-- Expected Columns / Output Spec -->
+          <div id="q-expected-cols-box" class="bg-slate-950/80 border border-slate-800 rounded-lg p-2.5 text-xs">
+            <span class="text-slate-400 font-medium">Expected Output Columns: </span>
+            <span id="q-expected-cols" class="font-mono text-cyan-300"></span>
+          </div>
+
+          <!-- Hint Accordion & Prev/Next Controls -->
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-800/80">
+            <button id="btn-toggle-hint" onclick="toggleHint()" class="text-xs font-medium text-amber-400 hover:text-amber-300 flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-amber-500/10 hover:bg-amber-500/15 border border-amber-500/20 transition">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"></path>
+              </svg>
+              <span id="hint-btn-text">Show Hint</span>
+            </button>
+            <span id="hint-disabled-note" class="hidden text-[11px] text-slate-500 italic">Hints disabled for this exam</span>
+
+            <div class="flex items-center gap-1.5 ml-auto">
+              <button id="btn-prev-q" onclick="navigateQuestion(-1)" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:pointer-events-none text-xs font-medium text-slate-200 transition">
+                ← Prev
+              </button>
+              <button id="btn-next-q" onclick="navigateQuestion(1)" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:pointer-events-none text-xs font-medium text-slate-200 transition">
+                Next →
+              </button>
+            </div>
+          </div>
+
+          <div id="q-hint-box" class="hidden bg-amber-950/30 border border-amber-500/30 rounded-lg p-3 text-xs text-amber-200/90 leading-relaxed">
+            <strong class="text-amber-400 block mb-0.5">💡 Hint:</strong>
+            <span id="q-hint-text"></span>
+          </div>
+        </div>
+
+        <!-- Interactive Database Schema Explorer -->
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 flex flex-col gap-3">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4"></path>
+              </svg>
+              <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-300">Database Schema Explorer</h3>
+            </div>
+            <span class="text-[11px] text-slate-500">Click table to inspect rows</span>
+          </div>
+
+          <div id="schema-list" class="space-y-2">
+            <!-- Dynamically populated tables, columns, and sample data preview -->
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT PANE: SQL Code Editor, Action Toolbar & Results/Grading Console (7 cols on lg) -->
+      <div class="lg:col-span-7 flex flex-col gap-4">
+        
+        <!-- SQL Editor Container -->
+        <div class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden flex flex-col shadow-lg">
+          <!-- Editor Header Bar -->
+          <div class="bg-slate-925 border-b border-slate-800 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <div class="flex items-center gap-1.5">
+                <span class="w-2.5 h-2.5 rounded-full bg-rose-500/80"></span>
+                <span class="w-2.5 h-2.5 rounded-full bg-amber-500/80"></span>
+                <span class="w-2.5 h-2.5 rounded-full bg-emerald-500/80"></span>
+              </div>
+              <span class="ml-2 text-xs font-mono text-slate-400">solution.sql</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <button onclick="formatBasicSQL()" class="text-[11px] font-mono text-slate-400 hover:text-slate-200 px-2 py-1 rounded bg-slate-800/70 hover:bg-slate-800 transition">
+                Format SQL
+              </button>
+              <button onclick="clearEditor()" class="text-[11px] font-mono text-slate-400 hover:text-rose-300 px-2 py-1 rounded bg-slate-800/70 hover:bg-slate-800 transition">
+                Clear
+              </button>
+            </div>
+          </div>
+
+          <!-- Line-Numbered Code Area -->
+          <div class="relative flex bg-slate-950 font-mono text-sm min-h-[220px]">
+            <div id="line-numbers" aria-hidden="true" class="select-none py-3.5 px-3 text-right text-slate-600 bg-slate-925/60 border-r border-slate-800/80 text-xs leading-[1.6] w-11 shrink-0">
+              1
+            </div>
+            <textarea id="sql-editor" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off"
+              placeholder="-- Write your SQL query here...&#10;-- Press Ctrl+Enter (or Cmd+Enter) to run query"
+              oninput="updateLineNumbers(); saveCurrentDraft();"
+              onkeydown="handleEditorKeydown(event)"
+              onscroll="syncEditorScroll()"
+              class="editor-textarea w-full bg-transparent text-emerald-100 p-3.5 focus:outline-none resize-y min-h-[220px] text-xs sm:text-sm placeholder:text-slate-600"></textarea>
+          </div>
+
+          <!-- Action Toolbar -->
+          <div class="bg-slate-925 border-t border-slate-800 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+            <div class="text-[11px] text-slate-500 hidden sm:flex items-center gap-1.5">
+              <kbd class="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700 text-slate-300 font-mono text-[10px]">Ctrl</kbd>
+              <span>+</span>
+              <kbd class="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700 text-slate-300 font-mono text-[10px]">Enter</kbd>
+              <span>to Run</span>
+            </div>
+
+            <div class="flex items-center gap-2.5 ml-auto w-full sm:w-auto justify-end">
+              <button onclick="runStudentQuery()" class="flex-1 sm:flex-initial justify-center px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-700 text-xs sm:text-sm font-medium transition flex items-center gap-2">
+                <svg class="w-4 h-4 text-cyan-400" fill="currentColor" viewBox="0 0 20 20">
+                  <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd"></path>
+                </svg>
+                <span>Run Query</span>
+              </button>
+
+              <button id="btn-submit-answer" onclick="submitAndGradeQuery()" class="flex-1 sm:flex-initial justify-center px-5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-slate-950 font-semibold text-xs sm:text-sm transition shadow-lg shadow-emerald-950/60 flex items-center gap-2">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                  <polyline points="20 6 9 17 4 12"></polyline>
+                </svg>
+                <span id="btn-submit-answer-text">Submit Answer</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Grading Verdict / Recorded Status Banner -->
+        <div id="grading-banner" class="hidden rounded-xl border p-4 transition-all">
+          <!-- Populated dynamically with Pass/Fail or Saved details -->
+        </div>
+
+        <!-- Live Query Output Table Container -->
+        <div class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden flex flex-col min-h-[260px]">
+          <div class="bg-slate-925 border-b border-slate-800 px-4 py-2.5 flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-semibold uppercase tracking-wider text-slate-300">Query Output</span>
+              <span id="result-meta" class="text-xs font-mono text-slate-500">Ready</span>
+            </div>
+            <span id="exec-time" class="text-[11px] font-mono text-slate-500"></span>
+          </div>
+
+          <div id="results-container" class="p-4 flex-1 overflow-x-auto flex flex-col justify-center items-center text-center">
+            <div class="text-slate-500 max-w-sm py-8">
+              <svg class="w-8 h-8 mx-auto mb-2 text-slate-700" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+                <path d="M8 9l3 3-3 3m5 0h3M5 20h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
+              </svg>
+              <p class="text-xs">Write a SQL statement above and click <strong class="text-slate-300">Run Query</strong> to test your output, then click <strong class="text-emerald-400">Submit Answer</strong> to record your solution.</p>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </main>
+
+  <!-- ===================================================================== -->
+  <!-- MODE 2: ADMIN / EXAM GENERATOR & QUESTION BANK STUDIO                 -->
+  <!-- ===================================================================== -->
+  <main id="view-instructor" class="hidden flex-1 max-w-[1600px] w-full mx-auto p-3 sm:p-4 flex-col gap-4">
+    
+    <!-- Admin Sub-Navigation & Security Bar -->
+    <section class="bg-slate-900 border border-slate-800 rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="subtab-exam-gen" onclick="switchAdminSubtab('exam-gen')" class="px-3.5 py-2 rounded-lg text-xs font-semibold bg-indigo-600 text-white shadow transition">
+          📝 Exam Generator & Published Exams
+        </button>
+        <button id="subtab-q-bank" onclick="switchAdminSubtab('q-bank')" class="px-3.5 py-2 rounded-lg text-xs font-semibold bg-slate-850 text-slate-300 hover:text-white border border-slate-700 transition">
+          🗄️ Question Bank Studio (<span id="instructor-q-count">100</span> Qs)
+        </button>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <div class="flex items-center gap-1.5 bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1">
+          <span class="text-[11px] text-slate-400">Admin PIN Lock:</span>
+          <input id="admin-pin-input" type="password" maxlength="8" placeholder="None" onchange="updateAdminPin(this.value)"
+            class="bg-transparent text-xs font-mono text-amber-300 w-16 focus:outline-none placeholder:text-slate-600" />
+        </div>
+        <button onclick="runFullCurriculumDiagnostics()" class="px-3 py-1.5 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 font-semibold text-xs transition">
+          ⚡ Verify All 100 Queries
+        </button>
+      </div>
+    </section>
+
+    <!-- Diagnostic Result Banner -->
+    <div id="diagnostic-banner" class="hidden bg-slate-900 border border-indigo-500/40 rounded-xl p-3.5 text-xs text-slate-200"></div>
+
+    <!-- =================================================================== -->
+    <!-- ADMIN SUBTAB A: EXAM GENERATOR & PUBLISHED EXAMS MANAGER            -->
+    <!-- =================================================================== -->
+    <div id="admin-panel-exam-gen" class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+      
+      <!-- Left: Exam Configuration & Smart Question Selection (7 cols) -->
+      <div class="lg:col-span-7 bg-slate-900 border border-slate-800 rounded-xl p-5 flex flex-col gap-4">
+        <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+          <div>
+            <h2 class="text-base font-bold text-white" id="exam-builder-heading">Generate New SQL Exam</h2>
+            <p class="text-xs text-slate-400">Configure rules, auto-generate or pick questions, and publish for students.</p>
+          </div>
+          <button onclick="resetExamBuilderForm()" class="text-xs text-slate-400 hover:text-white px-2.5 py-1 rounded bg-slate-800">
+            Reset Form
+          </button>
+        </div>
+
+        <!-- Basic Exam Metadata -->
+        <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
+          <div class="sm:col-span-6">
+            <label class="block text-xs font-medium text-slate-300 mb-1">Exam Title *</label>
+            <input id="ex-title" type="text" placeholder="e.g. CS-302 Midterm SQL Practical"
+              class="w-full bg-slate-950 border border-slate-700 focus:border-indigo-500 focus:outline-none rounded-lg px-3 py-2 text-xs sm:text-sm text-white" />
+          </div>
+          <div class="sm:col-span-3">
+            <label class="block text-xs font-medium text-slate-300 mb-1">Course / Batch</label>
+            <input id="ex-course" type="text" placeholder="e.g. Fall 2026 - Sec A"
+              class="w-full bg-slate-950 border border-slate-700 focus:border-indigo-500 focus:outline-none rounded-lg px-3 py-2 text-xs sm:text-sm text-white" />
+          </div>
+          <div class="sm:col-span-3">
+            <label class="block text-xs font-medium text-slate-300 mb-1">Access Code *</label>
+            <div class="flex gap-1">
+              <input id="ex-code" type="text" placeholder="SQL-2026-X8K"
+                class="w-full bg-slate-950 border border-slate-700 focus:border-cyan-500 focus:outline-none rounded-lg px-2.5 py-2 text-xs font-mono uppercase text-cyan-300" />
+              <button type="button" onclick="generateRandomExamCode()" title="Generate Code" class="px-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-slate-300">↻</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Duration, Pass Mark & Policy Toggles -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-slate-950/70 border border-slate-800/90 rounded-xl p-3">
+          <div>
+            <label class="block text-[11px] font-medium text-slate-400 mb-1">Time Limit (Mins)</label>
+            <select id="ex-duration" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-mono text-white">
+              <option value="0">Untimed</option>
+              <option value="15">15 Minutes</option>
+              <option value="20">20 Minutes</option>
+              <option value="30">30 Minutes</option>
+              <option value="45" selected>45 Minutes</option>
+              <option value="60">60 Minutes</option>
+              <option value="90">90 Minutes</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[11px] font-medium text-slate-400 mb-1">Passing Score (%)</label>
+            <input id="ex-pass-pct" type="number" min="10" max="100" step="5" value="70"
+              class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-mono text-white" />
+          </div>
+          <div class="col-span-2 flex flex-col justify-center gap-1.5 text-xs text-slate-300">
+            <label class="flex items-center gap-2 cursor-pointer">
+              <input id="ex-shuffle" type="checkbox" checked class="rounded bg-slate-900 border-slate-700 text-indigo-500" />
+              <span>Shuffle question order per student</span>
+            </label>
+            <label class="flex items-center gap-2 cursor-pointer">
+              <input id="ex-allow-hints" type="checkbox" class="rounded bg-slate-900 border-slate-700 text-indigo-500" />
+              <span>Allow SQL Hints during exam</span>
+            </label>
+            <label class="flex items-center gap-2 cursor-pointer">
+              <input id="ex-immediate-feedback" type="checkbox" class="rounded bg-slate-900 border-slate-700 text-indigo-500" />
+              <span>Immediate pass/fail feedback (off = strict exam mode)</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Smart Auto-Generate Presets -->
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold text-slate-300">⚡ Smart Auto-Generate Question Set:</span>
+            <span class="text-[11px] text-slate-500">Replaces current selection</span>
+          </div>
+          <div class="flex flex-wrap gap-1.5">
+            <button type="button" onclick="autoSelectExamQuestions('balanced10')" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-indigo-600/30 text-xs text-slate-200 border border-slate-700 transition">
+              Balanced 10 Qs (1/Module)
+            </button>
+            <button type="button" onclick="autoSelectExamQuestions('beginner12')" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-emerald-600/30 text-xs text-slate-200 border border-slate-700 transition">
+              Beginner (M1–M3, 12 Qs)
+            </button>
+            <button type="button" onclick="autoSelectExamQuestions('intermediate15')" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-amber-600/30 text-xs text-slate-200 border border-slate-700 transition">
+              Intermediate Joins/Groups (M4–M7, 15 Qs)
+            </button>
+            <button type="button" onclick="autoSelectExamQuestions('advanced12')" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-rose-600/30 text-xs text-slate-200 border border-slate-700 transition">
+              Advanced CTEs/Windows (M8–M10, 12 Qs)
+            </button>
+            <button type="button" onclick="autoSelectExamQuestions('comprehensive25')" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-cyan-600/30 text-xs text-slate-200 border border-slate-700 transition">
+              Comprehensive Final (25 Qs)
+            </button>
+          </div>
+
+          <!-- Custom Mix Generator -->
+          <div class="flex flex-wrap items-center gap-2 pt-1 text-xs">
+            <span class="text-slate-400">Custom Random Mix:</span>
+            <label class="flex items-center gap-1 text-slate-300">
+              <span>Beg:</span>
+              <input id="mix-beg" type="number" min="0" max="40" value="4" class="w-12 bg-slate-950 border border-slate-700 rounded px-1.5 py-1 font-mono text-center" />
+            </label>
+            <label class="flex items-center gap-1 text-slate-300">
+              <span>Int:</span>
+              <input id="mix-int" type="number" min="0" max="40" value="4" class="w-12 bg-slate-950 border border-slate-700 rounded px-1.5 py-1 font-mono text-center" />
+            </label>
+            <label class="flex items-center gap-1 text-slate-300">
+              <span>Adv:</span>
+              <input id="mix-adv" type="number" min="0" max="40" value="2" class="w-12 bg-slate-950 border border-slate-700 rounded px-1.5 py-1 font-mono text-center" />
+            </label>
+            <button type="button" onclick="autoSelectCustomMix()" class="px-3 py-1 rounded-lg bg-cyan-600/20 hover:bg-cyan-600/30 text-cyan-300 border border-cyan-500/30 font-medium transition">
+              Generate Mix
+            </button>
+          </div>
+        </div>
+
+        <!-- Manual Question Picker Checklist -->
+        <div class="border border-slate-800 rounded-xl bg-slate-950/60 p-3 flex flex-col gap-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-bold text-white">Selected Questions:</span>
+              <span id="ex-selected-summary" class="text-xs font-mono px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300">0 Qs · 0 Total Pts</span>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button type="button" onclick="clearExamSelection()" class="text-[11px] text-rose-400 hover:underline">Clear All</button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <input id="ex-picker-search" type="text" placeholder="Filter questions..." oninput="renderExamQuestionPicker()"
+              class="bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-1 text-xs text-slate-200" />
+            <select id="ex-picker-module" onchange="renderExamQuestionPicker()" class="bg-slate-900 border border-slate-800 rounded-lg px-2 py-1 text-xs text-slate-300">
+              <option value="ALL">All Modules</option>
+              <option value="1. Basic SELECT & Filtering">M1: SELECT & Filter</option>
+              <option value="2. Pattern Matching, NULLs & Sorting">M2: LIKE, NULL & Sort</option>
+              <option value="3. Scalar Functions & CASE">M3: Functions & CASE</option>
+              <option value="4. Aggregate Functions">M4: Aggregations</option>
+              <option value="5. GROUP BY & HAVING">M5: GROUP BY & HAVING</option>
+              <option value="6. INNER JOINs & Multi-Table">M6: INNER JOINs</option>
+              <option value="7. LEFT JOINs, Self & Anti-Joins">M7: LEFT & Self Joins</option>
+              <option value="8. Subqueries (IN, EXISTS, Scalar)">M8: Subqueries</option>
+              <option value="9. Set Operations & CTEs">M9: Set Ops & CTEs</option>
+              <option value="10. Window Functions & Analytics">M10: Window Functions</option>
+            </select>
+            <select id="ex-picker-diff" onchange="renderExamQuestionPicker()" class="bg-slate-900 border border-slate-800 rounded-lg px-2 py-1 text-xs text-slate-300">
+              <option value="ALL">All Difficulties</option>
+              <option value="Beginner">Beginner</option>
+              <option value="Intermediate">Intermediate</option>
+              <option value="Advanced">Advanced</option>
+            </select>
+          </div>
+
+          <div id="ex-question-picker-list" class="max-h-60 overflow-y-auto divide-y divide-slate-800/70 border border-slate-800/80 rounded-lg bg-slate-950">
+            <!-- Checklist items rendered dynamically -->
+          </div>
+        </div>
+
+        <div class="flex items-center justify-end gap-3 pt-2 border-t border-slate-800">
+          <button type="button" onclick="publishGeneratedExam()" class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 hover:from-emerald-400 hover:to-cyan-400 text-slate-950 font-bold text-xs sm:text-sm shadow-lg transition">
+            🚀 Publish Exam to Student Lobby
+          </button>
+        </div>
+      </div>
+
+      <!-- Right: Published Exams Manager & Shareable Links (5 cols) -->
+      <div class="lg:col-span-5 bg-slate-900 border border-slate-800 rounded-xl p-5 flex flex-col gap-3">
+        <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+          <div>
+            <h2 class="text-base font-bold text-white">Published Exams (<span id="published-exams-count">3</span>)</h2>
+            <p class="text-xs text-slate-400">Share access codes or direct URLs with your students.</p>
+          </div>
+        </div>
+
+        <div id="published-exams-list" class="space-y-3 max-h-[720px] overflow-y-auto pr-1">
+          <!-- Published exam cards -->
+        </div>
+      </div>
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- ADMIN SUBTAB B: QUESTION BANK EDITOR                                -->
+    <!-- =================================================================== -->
+    <div id="admin-panel-q-bank" class="hidden grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+      
+      <!-- Left: Existing Questions List (5 cols) -->
+      <div class="lg:col-span-5 bg-slate-900 border border-slate-800 rounded-xl p-4 flex flex-col gap-3">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-sm font-bold text-white">Curriculum Question Bank</h2>
+            <p class="text-xs text-slate-400">Select a question to edit, or create a new one.</p>
+          </div>
+          <button onclick="prepareNewQuestionForm()" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-slate-950 font-semibold text-xs transition flex items-center gap-1">
+            <span>+ New Question</span>
+          </button>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <input id="inst-filter-search" type="text" placeholder="Search title or #..." oninput="renderInstructorList()"
+            class="bg-slate-950 border border-slate-800 focus:border-cyan-500 focus:outline-none rounded-lg px-2.5 py-1.5 text-xs text-slate-200" />
+          <select id="inst-filter-module" onchange="renderInstructorList()" class="bg-slate-950 border border-slate-800 focus:border-cyan-500 focus:outline-none rounded-lg px-2 py-1.5 text-xs text-slate-300">
+            <option value="ALL">All Modules</option>
+            <option value="1. Basic SELECT & Filtering">M1: SELECT & Filter</option>
+            <option value="2. Pattern Matching, NULLs & Sorting">M2: LIKE, NULL & Sort</option>
+            <option value="3. Scalar Functions & CASE">M3: Functions & CASE</option>
+            <option value="4. Aggregate Functions">M4: Aggregations</option>
+            <option value="5. GROUP BY & HAVING">M5: GROUP BY & HAVING</option>
+            <option value="6. INNER JOINs & Multi-Table">M6: INNER JOINs</option>
+            <option value="7. LEFT JOINs, Self & Anti-Joins">M7: LEFT & Self Joins</option>
+            <option value="8. Subqueries (IN, EXISTS, Scalar)">M8: Subqueries</option>
+            <option value="9. Set Operations & CTEs">M9: Set Ops & CTEs</option>
+            <option value="10. Window Functions & Analytics">M10: Window Functions</option>
+          </select>
+        </div>
+
+        <div id="instructor-question-list" class="space-y-2 max-h-[600px] overflow-y-auto pr-1">
+          <!-- Populated dynamically -->
+        </div>
+      </div>
+
+      <!-- Right: Question Editor & Live Reference SQL Verifier (7 cols) -->
+      <div class="lg:col-span-7 bg-slate-900 border border-slate-800 rounded-xl p-5 flex flex-col gap-4">
+        <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+          <h2 id="builder-form-heading" class="text-base font-bold text-white">Create New SQL Challenge</h2>
+          <span id="builder-editing-id" class="text-xs font-mono text-slate-500">New Question</span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
+          <div class="sm:col-span-5">
+            <label class="block text-xs font-medium text-slate-300 mb-1">Challenge Title *</label>
+            <input id="inp-title" type="text" placeholder="e.g. Top Performing Departments"
+              class="w-full bg-slate-950 border border-slate-700 focus:border-emerald-500 focus:outline-none rounded-lg px-3 py-2 text-xs sm:text-sm text-white" />
+          </div>
+          <div class="sm:col-span-3">
+            <label class="block text-xs font-medium text-slate-300 mb-1">Category / Module</label>
+            <input id="inp-category" type="text" value="Custom Challenge"
+              class="w-full bg-slate-950 border border-slate-700 focus:border-emerald-500 focus:outline-none rounded-lg px-3 py-2 text-xs sm:text-sm text-white" />
+          </div>
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-medium text-slate-300 mb-1">Difficulty</label>
+            <select id="inp-difficulty" class="w-full bg-slate-950 border border-slate-700 focus:border-emerald-500 focus:outline-none rounded-lg px-2.5 py-2 text-xs sm:text-sm text-white">
+              <option value="Beginner">Beginner</option>
+              <option value="Intermediate" selected>Intermediate</option>
+              <option value="Advanced">Advanced</option>
+            </select>
+          </div>
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-medium text-slate-300 mb-1">Points *</label>
+            <input id="inp-points" type="number" min="5" max="100" step="5" value="10"
+              class="w-full bg-slate-950 border border-slate-700 focus:border-emerald-500 focus:outline-none rounded-lg px-2.5 py-2 text-xs sm:text-sm font-mono text-white" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-medium text-slate-300 mb-1">Problem Prompt / Instructions *</label>
+          <textarea id="inp-prompt" rows="3" placeholder="Describe what data the student should retrieve, filter, aggregate, or sort..."
+            class="w-full bg-slate-950 border border-slate-700 focus:border-emerald-500 focus:outline-none rounded-lg p-3 text-xs sm:text-sm text-slate-200"></textarea>
+        </div>
+
+        <div>
+          <label class="block text-xs font-medium text-slate-300 mb-1">Student Hint (Optional)</label>
+          <input id="inp-hint" type="text" placeholder="e.g. Join students with enrollments on student_id and use GROUP BY..."
+            class="w-full bg-slate-950 border border-slate-700 focus:border-emerald-500 focus:outline-none rounded-lg px-3 py-2 text-xs sm:text-sm text-slate-200" />
+        </div>
+
+        <div class="flex items-center gap-2">
+          <input id="inp-order-matters" type="checkbox" checked class="rounded bg-slate-950 border-slate-700 text-emerald-500 focus:ring-0" />
+          <label for="inp-order-matters" class="text-xs text-slate-300">Strict row ordering required (enforce <code class="font-mono text-cyan-400">ORDER BY</code> match during grading)</label>
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <label class="text-xs font-medium text-slate-300">Expected Reference SQL Query *</label>
+            <button type="button" onclick="testReferenceSQL()" class="text-xs text-cyan-400 hover:text-cyan-300 font-medium flex items-center gap-1">
+              <span>▶ Test Reference Query against Live DB</span>
+            </button>
+          </div>
+          <textarea id="inp-ref-sql" rows="4" spellcheck="false" placeholder="SELECT name, gpa FROM students WHERE gpa >= 3.8 ORDER BY gpa DESC;"
+            class="w-full bg-slate-950 border border-slate-700 focus:border-emerald-500 focus:outline-none rounded-lg p-3 font-mono text-xs sm:text-sm text-emerald-200"></textarea>
+        </div>
+
+        <!-- Reference Query Live Preview Box -->
+        <div id="ref-preview-box" class="hidden bg-slate-950 border border-slate-800 rounded-lg p-3 overflow-x-auto">
+          <div class="text-xs font-semibold text-slate-400 mb-2" id="ref-preview-status">Reference Output Preview:</div>
+          <div id="ref-preview-table"></div>
+        </div>
+
+        <div class="flex items-center justify-between pt-2 border-t border-slate-800">
+          <button type="button" onclick="restoreDefaultQuestions()" class="px-3 py-2 rounded-lg bg-slate-950 hover:bg-rose-950/40 text-slate-400 hover:text-rose-300 border border-slate-800 text-xs transition">
+            Restore 100 Defaults
+          </button>
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="prepareNewQuestionForm()" class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-300 transition">
+              Cancel / Reset
+            </button>
+            <button type="button" onclick="saveInstructorQuestion()" class="px-5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-slate-950 font-semibold text-xs sm:text-sm transition">
+              Verify & Save Question
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- ===================================================================== -->
+  <!-- OFFICIAL EXAM CERTIFICATE / SCORE TRANSCRIPT MODAL                    -->
+  <!-- ===================================================================== -->
+  <div id="summary-modal" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
+    <div class="bg-slate-900 border border-slate-700/80 rounded-2xl max-w-4xl w-full p-5 sm:p-6 shadow-2xl my-auto flex flex-col gap-4 max-h-[92vh]">
+      <div class="flex items-start justify-between border-b border-slate-800 pb-3">
+        <div>
+          <div class="flex items-center gap-2">
+            <h3 class="text-lg sm:text-xl font-bold text-white">Official SQL Exam Score Certificate</h3>
+            <span id="modal-pass-badge" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">PASSED</span>
+          </div>
+          <p id="modal-student-info" class="text-xs text-slate-400 mt-1">Student Name • Assessment</p>
+        </div>
+        <button onclick="closeSummaryModal()" class="text-slate-400 hover:text-white p-1.5 rounded-lg bg-slate-800">✕</button>
+      </div>
+
+      <!-- KPI Cards -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div class="bg-slate-950 border border-slate-800 rounded-xl p-3">
+          <div class="text-[11px] text-slate-400">Total Score</div>
+          <div id="modal-total-score" class="text-lg sm:text-xl font-mono font-bold text-emerald-400 mt-0.5">0 / 100</div>
+        </div>
+        <div class="bg-slate-950 border border-slate-800 rounded-xl p-3">
+          <div class="text-[11px] text-slate-400">Percentage (Pass: <span id="modal-pass-req">70%</span>)</div>
+          <div id="modal-percentage" class="text-lg sm:text-xl font-mono font-bold text-cyan-400 mt-0.5">0%</div>
+        </div>
+        <div class="bg-slate-950 border border-slate-800 rounded-xl p-3">
+          <div class="text-[11px] text-slate-400">Questions Passed</div>
+          <div id="modal-solved-count" class="text-lg sm:text-xl font-mono font-bold text-white mt-0.5">0 / 15</div>
+        </div>
+        <div class="bg-slate-950 border border-slate-800 rounded-xl p-3">
+          <div class="text-[11px] text-slate-400">Time Taken</div>
+          <div id="modal-time-taken" class="text-lg sm:text-xl font-mono font-bold text-amber-300 mt-0.5">04m 12s</div>
+        </div>
+      </div>
+
+      <!-- Module Breakdown Bars -->
+      <div id="modal-module-breakdown" class="bg-slate-950/70 border border-slate-800 rounded-xl p-3 space-y-2">
+        <div class="text-xs font-semibold text-slate-300">Performance by SQL Topic</div>
+        <div id="modal-module-bars" class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs"></div>
+      </div>
+
+      <!-- Question-by-Question Review Table -->
+      <div class="overflow-y-auto border border-slate-800 rounded-xl flex-1 min-h-[180px]">
+        <table class="w-full text-left text-xs">
+          <thead class="bg-slate-950 sticky top-0 text-slate-400 border-b border-slate-800">
+            <tr>
+              <th class="py-2.5 px-3">#</th>
+              <th class="py-2.5 px-3">Question & Submitted SQL</th>
+              <th class="py-2.5 px-3">Verdict</th>
+              <th class="py-2.5 px-3 text-right">Points</th>
+            </tr>
+          </thead>
+          <tbody id="modal-breakdown-body" class="divide-y divide-slate-800/70"></tbody>
+        </table>
+      </div>
+
+      <!-- Export & Action Buttons -->
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-800">
+        <button onclick="closeSummaryModal(); switchMode('lobby');" class="px-3.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-200 transition">
+          ← Return to Exam Lobby
+        </button>
+        <div class="flex flex-wrap items-center gap-2">
+          <button onclick="copyReportToClipboard()" class="px-3.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-200 border border-slate-700 transition">
+            📋 Copy Summary
+          </button>
+          <button onclick="downloadReportCSV()" class="px-3.5 py-2 rounded-lg bg-cyan-600/20 hover:bg-cyan-600/30 text-cyan-300 border border-cyan-500/40 text-xs font-semibold transition">
+            ⬇ Export CSV
+          </button>
+          <button onclick="downloadReportJSON()" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-slate-950 text-xs font-bold transition">
+            ⬇ Download Official JSON
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- CONFIRM FINISH EXAM MODAL & ADMIN PIN MODAL                           -->
+  <!-- ===================================================================== -->
+  <div id="confirm-submit-modal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-5 space-y-4 shadow-2xl">
+      <h3 class="text-base font-bold text-white">Submit & Finalize Your Exam?</h3>
+      <p id="confirm-submit-msg" class="text-xs text-slate-300 leading-relaxed">
+        All your current SQL answers will be evaluated against the reference database and your official score certificate will be generated.
+      </p>
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="document.getElementById('confirm-submit-modal').classList.add('hidden')" class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-300">
+          Keep Working
+        </button>
+        <button onclick="finalizeAndGradeEntireExam()" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-slate-950 font-bold text-xs">
+          Yes, Submit Exam Now
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div id="admin-pin-modal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-sm w-full p-5 space-y-4 shadow-2xl">
+      <h3 class="text-base font-bold text-white">🔒 Instructor PIN Required</h3>
+      <p class="text-xs text-slate-400">Enter the Admin PIN to access Exam Generator & Question Bank controls.</p>
+      <input id="pin-verify-input" type="password" placeholder="Enter PIN..." onkeydown="if(event.key==='Enter') verifyAdminPin()"
+        class="w-full bg-slate-950 border border-slate-700 focus:border-cyan-500 focus:outline-none rounded-lg px-3 py-2 text-sm font-mono text-white" />
+      <div class="flex justify-end gap-2">
+        <button onclick="document.getElementById('admin-pin-modal').classList.add('hidden')" class="px-3.5 py-2 rounded-lg bg-slate-800 text-xs text-slate-300">Cancel</button>
+        <button onclick="verifyAdminPin()" class="px-4 py-2 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-slate-950 font-bold text-xs">Unlock Admin</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- APPLICATION LOGIC (SQL.JS ENGINE, EXAM GENERATOR, STUDENT EXAM MODE)  -->
+  <!-- ===================================================================== -->
+  <script>
+    // -------------------------------------------------------------------------
+    // 3. APPLICATION STATE & PRE-SEEDED PUBLISHED EXAMS
+    // -------------------------------------------------------------------------
+    let SQL = null;
+    let db = null;
+    let questions = [];
+    let publishedExams = [];
+    let activeExam = null;
+    let examStartTime = null;
+    let examSubmittedFinal = false;
+    let completedSubmissions = [];
+
+    let currentQuestionIndex = 0;
+    let studentDrafts = {};      // { [questionId]: "SELECT ..." }
+    let flaggedQuestions = {};   // { [questionId]: true }
+    let solvedStatus = {};       // { [questionId]: { passed: boolean, earned: number, attempts: number, submittedSQL: string } }
+    let editingQuestionId = null;
+    let editingExamId = null;
+    let selectedExamQuestionIds = new Set();
+    let expandedSchemaTables = { departments: false, students: true, courses: false, enrollments: false };
+
+    let testSettings = {
+      title: 'CS-302 Database Systems • Exam & Assessment Portal',
+      timerMinutes: 0,
+      adminPin: ''
+    };
+    let adminUnlockedSession = false;
+    let timerInterval = null;
+    let remainingSeconds = 0;
+    let activeQuestionIds = null;
+
+    const DEFAULT_PUBLISHED_EXAMS = [
+      {
+        id: 'exam-quick-quiz',
+        title: 'Quick Practice Quiz: SELECT & Aggregations',
+        course: 'CS-302 • Foundations',
+        code: 'SQL-QUIZ-101',
+        durationMinutes: 20,
+        passPercentage: 70,
+        shuffleQuestions: false,
+        allowHints: true,
+        immediateFeedback: true,
+        questionIds: ['q1', 'q3', 'q5', 'q11', 'q13', 'q26', 'q31', 'q36']
+      },
+      {
+        id: 'exam-midterm-2026',
+        title: 'Midterm Exam: Core SQL, Grouping & Joins',
+        course: 'CS-302 • Database Systems',
+        code: 'SQL-MID-2026',
+        durationMinutes: 45,
+        passPercentage: 70,
+        shuffleQuestions: true,
+        allowHints: false,
+        immediateFeedback: false,
+        questionIds: ['q3', 'q8', 'q12', 'q17', 'q26', 'q32', 'q38', 'q42', 'q45', 'q48', 'q51', 'q54', 'q57', 'q61', 'q63']
+      },
+      {
+        id: 'exam-final-2026',
+        title: 'Comprehensive Final Exam: Full SQL Mastery',
+        course: 'CS-302 • Honors Track',
+        code: 'SQL-FIN-2026',
+        durationMinutes: 75,
+        passPercentage: 75,
+        shuffleQuestions: true,
+        allowHints: false,
+        immediateFeedback: false,
+        questionIds: [
+          'q4', 'q10', 'q13', 'q18', 'q25', 'q28', 'q32', 'q35', 'q44', 'q47',
+          'q49', 'q53', 'q56', 'q59', 'q63', 'q66', 'q68', 'q71', 'q75', 'q77',
+          'q82', 'q85', 'q87', 'q91', 'q94'
+        ]
+      }
+    ];
+
+    // -------------------------------------------------------------------------
+    // 4. INITIALIZATION & SQL.JS SETUP
+    // -------------------------------------------------------------------------
+    window.addEventListener('DOMContentLoaded', async () => {
+      try {
+        SQL = await initSqlJs({
+          locateFile: file => `https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.3/${file}`
+        });
+
+        loadPersistedState();
+        resetDatabase(false);
+        checkUrlForSharedExam();
+        renderAll();
+
+        document.getElementById('loading-overlay').classList.add('hidden');
+      } catch (err) {
+        console.error('SQL.js initialization failed:', err);
+        const errBox = document.getElementById('loading-error');
+        errBox.textContent = `Error loading SQLite WASM: ${err.message}. Please check your internet connection and reload.`;
+        errBox.classList.remove('hidden');
+      }
+    });
+
+    function resetDatabase(notify = true) {
+      if (!SQL) return;
+      if (db) {
+        try { db.close(); } catch (e) {}
+      }
+      db = new SQL.Database();
+      db.run(SEED_SQL);
+      renderSchemaExplorer();
+      if (notify) {
+        showToast('Database reset to clean initial state.', 'info');
+      }
+    }
+
+    function loadPersistedState() {
+      try {
+        const savedQuestions = localStorage.getItem('sqlforge_questions');
+        questions = savedQuestions ? JSON.parse(savedQuestions) : JSON.parse(JSON.stringify(DEFAULT_QUESTIONS));
+
+        const savedExams = localStorage.getItem('sqlforge_published_exams');
+        publishedExams = savedExams ? JSON.parse(savedExams) : JSON.parse(JSON.stringify(DEFAULT_PUBLISHED_EXAMS));
+
+        const savedHistory = localStorage.getItem('sqlforge_exam_history');
+        if (savedHistory) completedSubmissions = JSON.parse(savedHistory);
+
+        const savedDrafts = localStorage.getItem('sqlforge_drafts');
+        if (savedDrafts) studentDrafts = JSON.parse(savedDrafts);
+
+        const savedStatus = localStorage.getItem('sqlforge_status');
+        if (savedStatus) solvedStatus = JSON.parse(savedStatus);
+
+        const savedMeta = localStorage.getItem('sqlforge_student_meta');
+        if (savedMeta) {
+          const meta = JSON.parse(savedMeta);
+          const lName = document.getElementById('lobby-student-name');
+          const lId = document.getElementById('lobby-student-id');
+          if (lName) lName.value = meta.name || '';
+          if (lId) lId.value = meta.id || '';
+        }
+
+        const savedSettings = localStorage.getItem('sqlforge_settings');
+        if (savedSettings) {
+          testSettings = { ...testSettings, ...JSON.parse(savedSettings) };
+          const pinInp = document.getElementById('admin-pin-input');
+          if (pinInp && testSettings.adminPin) {
+            pinInp.value = testSettings.adminPin;
+            document.getElementById('admin-lock-icon').classList.remove('hidden');
+          }
+        }
+      } catch (e) {
+        console.warn('Could not load saved state:', e);
+        questions = JSON.parse(JSON.stringify(DEFAULT_QUESTIONS));
+        publishedExams = JSON.parse(JSON.stringify(DEFAULT_PUBLISHED_EXAMS));
+      }
+    }
+
+    function persistAll() {
+      try {
+        localStorage.setItem('sqlforge_questions', JSON.stringify(questions));
+        localStorage.setItem('sqlforge_published_exams', JSON.stringify(publishedExams));
+        localStorage.setItem('sqlforge_exam_history', JSON.stringify(completedSubmissions));
+        localStorage.setItem('sqlforge_drafts', JSON.stringify(studentDrafts));
+        localStorage.setItem('sqlforge_status', JSON.stringify(solvedStatus));
+        localStorage.setItem('sqlforge_settings', JSON.stringify(testSettings));
+      } catch (e) {
+        console.warn('LocalStorage save failed:', e);
+      }
+    }
+
+    function syncStudentIdentity(source) {
+      const name = document.getElementById('lobby-student-name').value;
+      const id = document.getElementById('lobby-student-id').value;
+      localStorage.setItem('sqlforge_student_meta', JSON.stringify({ name, id }));
+      updateCandidateDisplay();
+    }
+
+    function updateCandidateDisplay() {
+      const name = (document.getElementById('lobby-student-name')?.value || '').trim() || 'Anonymous Student';
+      const id = (document.getElementById('lobby-student-id')?.value || '').trim();
+      const disp = document.getElementById('exam-candidate-display');
+      if (disp) disp.textContent = id ? `${name} (${id})` : name;
+    }
+
+    function executeReadOnlySafe(sqlText) {
+      if (!db) return { success: false, error: 'Database not initialized.' };
+      const start = performance.now();
+      let tempDb = null;
+      try {
+        const exported = db.export();
+        tempDb = new SQL.Database(exported);
+        const results = tempDb.exec(sqlText);
+        const elapsed = (performance.now() - start).toFixed(1);
+        return { success: true, results, elapsed };
+      } catch (err) {
+        return { success: false, error: err.message };
+      } finally {
+        if (tempDb) {
+          try { tempDb.close(); } catch (e) {}
+        }
+      }
+    }
+
+    function renderAll() {
+      renderLobbyExams();
+      renderExamHistory();
+      renderQuestionPills();
+      renderCurrentQuestion();
+      updateScoreHeader();
+      renderExamQuestionPicker();
+      renderPublishedExamsAdmin();
+      renderInstructorList();
+    }
+
+    // -------------------------------------------------------------------------
+    // 5. EXAM LOBBY, SHARING & EXAM LAUNCH ENGINE
+    // -------------------------------------------------------------------------
+    function renderLobbyExams() {
+      const grid = document.getElementById('lobby-exams-grid');
+      if (!grid) return;
+      grid.innerHTML = '';
+
+      publishedExams.forEach(exam => {
+        const validQs = exam.questionIds
+          .map(id => questions.find(q => q.id === id))
+          .filter(Boolean);
+        const totalPts = validQs.reduce((s, q) => s + Number(q.points || 0), 0);
+
+        const card = document.createElement('div');
+        card.className = 'bg-slate-900 border border-slate-800 hover:border-cyan-500/50 rounded-2xl p-5 flex flex-col justify-between gap-4 transition shadow-md';
+
+        card.innerHTML = `
+          <div class="space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-cyan-500/10 text-cyan-300 border border-cyan-500/20">${escapeHtml(exam.code)}</span>
+              <span class="text-[11px] font-mono text-slate-400">${exam.durationMinutes > 0 ? `⏱ ${exam.durationMinutes} mins` : '∞ Untimed'}</span>
+            </div>
+            <div>
+              <h4 class="text-base font-bold text-white leading-snug">${escapeHtml(exam.title)}</h4>
+              <p class="text-xs text-slate-400 mt-0.5">${escapeHtml(exam.course || 'SQL Assessment')}</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2 pt-1 text-[11px] font-mono">
+              <span class="px-2 py-0.5 rounded bg-slate-950 text-slate-300 border border-slate-800">${validQs.length} Questions</span>
+              <span class="px-2 py-0.5 rounded bg-slate-950 text-emerald-400 border border-slate-800">${totalPts} Points</span>
+              <span class="px-2 py-0.5 rounded bg-slate-950 text-amber-300 border border-slate-800">Pass: ${exam.passPercentage}%</span>
+            </div>
+            <div class="flex flex-wrap gap-1.5 text-[10px] text-slate-400">
+              <span>${exam.immediateFeedback ? '✓ Live Feedback' : '🔒 Strict Exam Mode'}</span>
+              <span>•</span>
+              <span>${exam.allowHints ? '💡 Hints Allowed' : '🚫 No Hints'}</span>
+              ${exam.shuffleQuestions ? '<span>• 🔀 Shuffled</span>' : ''}
+            </div>
+          </div>
+
+          <button onclick="launchExam('${exam.id}')" class="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-slate-950 font-bold text-xs sm:text-sm transition shadow-lg shadow-emerald-950/50 flex items-center justify-center gap-2">
+            <span>Start Exam</span>
+            <span>→</span>
+          </button>
+        `;
+        grid.appendChild(card);
+      });
+    }
+
+    function launchExam(examId) {
+      const name = (document.getElementById('lobby-student-name').value || '').trim();
+      const id = (document.getElementById('lobby-student-id').value || '').trim();
+
+      if (!name || !id) {
+        showToast('Please enter your Student Full Name and Student ID before starting.', 'warning');
+        document.getElementById('lobby-student-name').focus();
+        return;
+      }
+
+      const exam = publishedExams.find(e => e.id === examId);
+      if (!exam) {
+        showToast('Exam not found.', 'error');
+        return;
+      }
+
+      let qIds = [...exam.questionIds].filter(qid => questions.some(q => q.id === qid));
+      if (qIds.length === 0) {
+        showToast('This exam has no valid questions configured.', 'error');
+        return;
+      }
+
+      if (exam.shuffleQuestions) {
+        qIds = qIds.sort(() => Math.random() - 0.5);
+      }
+
+      activeExam = exam;
+      activeQuestionIds = qIds;
+      studentDrafts = {};
+      solvedStatus = {};
+      flaggedQuestions = {};
+      examSubmittedFinal = false;
+      examStartTime = Date.now();
+      currentQuestionIndex = 0;
+
+      // Reset database to clean state for the exam
+      resetDatabase(false);
+
+      // Update UI headers
+      document.getElementById('active-exam-title').textContent = exam.title;
+      document.getElementById('active-exam-code').textContent = exam.code;
+      document.getElementById('exam-pass-mark-display').textContent = `${exam.passPercentage}%`;
+      document.getElementById('active-exam-mode-badge').textContent = exam.immediateFeedback ? 'Practice / Instant Grade' : 'Strict Exam Mode';
+      document.getElementById('btn-submit-answer-text').textContent = exam.immediateFeedback ? 'Submit & Grade' : 'Save & Submit Answer';
+      document.getElementById('practice-filter-bar').classList.add('hidden');
+      document.getElementById('practice-filter-bar').classList.remove('grid');
+      updateCandidateDisplay();
+
+      // Start countdown timer if timed
+      if (timerInterval) clearInterval(timerInterval);
+      const timerBadge = document.getElementById('timer-badge');
+      if (exam.durationMinutes > 0) {
+        remainingSeconds = exam.durationMinutes * 60;
+        timerBadge.classList.remove('hidden');
+        timerBadge.classList.add('flex');
+        updateTimerDisplay();
+        timerInterval = setInterval(() => {
+          remainingSeconds--;
+          if (remainingSeconds === 300) {
+            showToast('⏳ 5 minutes remaining in your exam!', 'warning');
+          } else if (remainingSeconds === 60) {
+            showToast('⚠️ 1 minute remaining! Exam will auto-submit at 00:00.', 'error');
+          }
+          if (remainingSeconds <= 0) {
+            remainingSeconds = 0;
+            clearInterval(timerInterval);
+            updateTimerDisplay();
+            showToast('Time expired! Submitting your exam automatically...', 'warning');
+            finalizeAndGradeEntireExam();
+          } else {
+            updateTimerDisplay();
+          }
+        }, 1000);
+      } else {
+        timerBadge.classList.add('hidden');
+        timerBadge.classList.remove('flex');
+      }
+
+      switchMode('student');
+      showToast(`Exam "${exam.title}" started. Good luck!`, 'success');
+    }
+
+    function startFullPracticeBank() {
+      const name = (document.getElementById('lobby-student-name').value || '').trim() || 'Practice Student';
+      const id = (document.getElementById('lobby-student-id').value || '').trim() || 'PRACTICE';
+      document.getElementById('lobby-student-name').value = name;
+      document.getElementById('lobby-student-id').value = id;
+
+      activeExam = {
+        id: 'practice-100',
+        title: '100-Question Full SQL Curriculum Practice',
+        course: 'Self-Paced Practice',
+        code: 'PRACTICE-100',
+        durationMinutes: 0,
+        passPercentage: 70,
+        shuffleQuestions: false,
+        allowHints: true,
+        immediateFeedback: true,
+        questionIds: questions.map(q => q.id)
+      };
+      activeQuestionIds = null;
+      currentQuestionIndex = 0;
+      examSubmittedFinal = false;
+      examStartTime = Date.now();
+      if (timerInterval) clearInterval(timerInterval);
+      document.getElementById('timer-badge').classList.add('hidden');
+
+      document.getElementById('active-exam-title').textContent = activeExam.title;
+      document.getElementById('active-exam-code').textContent = activeExam.code;
+      document.getElementById('exam-pass-mark-display').textContent = '70%';
+      document.getElementById('active-exam-mode-badge').textContent = 'Practice Mode';
+      document.getElementById('btn-submit-answer-text').textContent = 'Submit & Grade';
+      document.getElementById('practice-filter-bar').classList.remove('hidden');
+      document.getElementById('practice-filter-bar').classList.add('grid');
+      updateCandidateDisplay();
+
+      switchMode('student');
+    }
+
+    function joinExamByCodeOrLink() {
+      const raw = (document.getElementById('join-exam-input').value || '').trim();
+      if (!raw) {
+        showToast('Paste an Exam Access Code or Shareable Link first.', 'warning');
+        return;
+      }
+
+      // Check if it contains #exam= encoded payload
+      const hashMatch = raw.match(/#exam=([A-Za-z0-9+/=%_-]+)/);
+      if (hashMatch) {
+        try {
+          const decoded = JSON.parse(decodeURIComponent(escape(atob(decodeURIComponent(hashMatch[1])))));
+          importExamPayloadObject(decoded);
+          document.getElementById('join-exam-input').value = '';
+          return;
+        } catch (e) {
+          showToast('Invalid shareable exam link payload.', 'error');
+          return;
+        }
+      }
+
+      // Otherwise match by Access Code
+      const found = publishedExams.find(e => e.code.toLowerCase() === raw.toLowerCase());
+      if (found) {
+        document.getElementById('join-exam-input').value = '';
+        launchExam(found.id);
+      } else {
+        showToast(`No exam found matching code "${raw}". Check with your instructor.`, 'error');
+      }
+    }
+
+    function checkUrlForSharedExam() {
+      const hash = window.location.hash;
+      if (hash && hash.startsWith('#exam=')) {
+        try {
+          const encoded = hash.slice(6);
+          const decoded = JSON.parse(decodeURIComponent(escape(atob(decodeURIComponent(encoded)))));
+          importExamPayloadObject(decoded);
+          history.replaceState(null, '', window.location.pathname + window.location.search);
+        } catch (e) {
+          console.warn('Failed to parse shared exam from URL hash:', e);
+        }
+      }
+    }
+
+    function importExamPayloadObject(payload) {
+      if (!payload || !payload.exam) return;
+      const incomingExam = payload.exam;
+      // Merge any custom questions included in payload
+      if (Array.isArray(payload.customQuestions)) {
+        payload.customQuestions.forEach(cq => {
+          if (!questions.some(q => q.id === cq.id)) {
+            questions.push(cq);
+          }
+        });
+      }
+      const existingIdx = publishedExams.findIndex(e => e.id === incomingExam.id || e.code === incomingExam.code);
+      if (existingIdx !== -1) {
+        publishedExams[existingIdx] = incomingExam;
+      } else {
+        publishedExams.unshift(incomingExam);
+      }
+      persistAll();
+      renderLobbyExams();
+      renderPublishedExamsAdmin();
+      showToast(`Loaded exam "${incomingExam.title}" (${incomingExam.code})! Enter your Name & ID and click Start Exam.`, 'success');
+    }
+
+    function importExamForStudentJSON(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = e => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          importExamPayloadObject(parsed);
+        } catch (err) {
+          showToast('Invalid exam JSON file.', 'error');
+        }
+      };
+      reader.readAsText(file);
+      event.target.value = '';
+    }
+
+    function renderExamHistory() {
+      const sec = document.getElementById('lobby-history-section');
+      const tbody = document.getElementById('lobby-history-body');
+      const label = document.getElementById('history-count-label');
+      if (!sec || !tbody) return;
+
+      if (completedSubmissions.length === 0) {
+        sec.classList.add('hidden');
+        return;
+      }
+
+      sec.classList.remove('hidden');
+      label.textContent = `${completedSubmissions.length} submission(s)`;
+      tbody.innerHTML = completedSubmissions.map((sub, idx) => `
+        <tr class="hover:bg-slate-850/60">
+          <td class="py-2.5 px-3 font-semibold text-white">${escapeHtml(sub.assessmentTitle)}</td>
+          <td class="py-2.5 px-3 text-slate-300">${escapeHtml(sub.studentName)} <span class="font-mono text-slate-500">(${escapeHtml(sub.studentId)})</span></td>
+          <td class="py-2.5 px-3 font-mono font-bold text-cyan-300">${sub.totalEarned}/${sub.totalPossible} (${sub.percentage}%)</td>
+          <td class="py-2.5 px-3">
+            ${sub.passedExam
+              ? '<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-400">PASSED</span>'
+              : '<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-500/15 text-rose-400">FAILED</span>'}
+          </td>
+          <td class="py-2.5 px-3 text-slate-400">${new Date(sub.timestamp).toLocaleString()}</td>
+          <td class="py-2.5 px-3 text-right">
+            <button onclick="viewPastReport(${idx})" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-cyan-300 text-xs">View Report</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function viewPastReport(idx) {
+      const report = completedSubmissions[idx];
+      if (report) displayReportInModal(report);
+    }
+
+    // -------------------------------------------------------------------------
+    // 6. STUDENT QUESTION NAVIGATION & WORKSPACE RENDERING
+    // -------------------------------------------------------------------------
+    function getVisibleQuestions() {
+      if (!activeQuestionIds) return questions;
+      return activeQuestionIds
+        .map(id => questions.find(q => q.id === id))
+        .filter(Boolean);
+    }
+
+    function renderQuestionPills() {
+      const container = document.getElementById('question-pills');
+      if (!container) return;
+      const visibleList = getVisibleQuestions();
+
+      const isFullPractice = !activeQuestionIds;
+      const searchTerm = isFullPractice ? (document.getElementById('filter-search')?.value || '').trim().toLowerCase() : '';
+      const modFilter = isFullPractice ? (document.getElementById('filter-module')?.value || 'ALL') : 'ALL';
+      const diffFilter = isFullPractice ? (document.getElementById('filter-difficulty')?.value || 'ALL') : 'ALL';
+
+      const filtered = visibleList.filter((q, idx) => {
+        const displayNum = isFullPractice ? (q.number || (idx + 1)) : (idx + 1);
+        if (modFilter !== 'ALL' && q.category !== modFilter) return false;
+        if (diffFilter !== 'ALL' && q.difficulty !== diffFilter) return false;
+        if (searchTerm) {
+          const numStr = String(displayNum);
+          const matchTitle = q.title.toLowerCase().includes(searchTerm);
+          const matchNum = numStr === searchTerm || ('#' + numStr) === searchTerm || ('q' + numStr) === searchTerm;
+          if (!matchTitle && !matchNum) return false;
+        }
+        return true;
+      });
+
+      document.getElementById('question-count-badge').textContent = `${filtered.length} Question${filtered.length === 1 ? '' : 's'}`;
+      container.innerHTML = '';
+
+      filtered.forEach(q => {
+        const actualIdx = visibleList.findIndex(item => item.id === q.id);
+        const displayNum = isFullPractice ? (q.number || (actualIdx + 1)) : (actualIdx + 1);
+        const status = solvedStatus[q.id];
+        const hasDraft = !!(studentDrafts[q.id] && studentDrafts[q.id].trim());
+        const isFlagged = !!flaggedQuestions[q.id];
+        const isActive = actualIdx === currentQuestionIndex;
+        const immediate = !activeExam || activeExam.immediateFeedback;
+
+        const btn = document.createElement('button');
+        btn.title = `Q${displayNum}: ${q.title}`;
+        btn.onclick = () => {
+          currentQuestionIndex = actualIdx;
+          renderQuestionPills();
+          renderCurrentQuestion();
+        };
+
+        let baseClasses = 'relative py-1.5 px-1 rounded text-[11px] font-mono font-semibold transition flex items-center justify-center border ';
+        if (isActive) {
+          baseClasses += 'bg-cyan-500/25 text-cyan-200 border-cyan-400 ring-1 ring-cyan-400/50';
+        } else if (status && status.attempts > 0) {
+          if (immediate) {
+            baseClasses += status.passed
+              ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/40'
+              : 'bg-rose-500/15 text-rose-300 border-rose-500/40';
+          } else {
+            baseClasses += 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40';
+          }
+        } else if (hasDraft) {
+          baseClasses += 'bg-cyan-950/60 text-cyan-300 border-cyan-700/60';
+        } else {
+          baseClasses += 'bg-slate-950 text-slate-400 border-slate-800 hover:border-slate-700 hover:text-slate-200';
+        }
+
+        btn.className = baseClasses;
+        btn.innerHTML = `${displayNum}${isFlagged ? '<span class="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-amber-400"></span>' : ''}`;
+        container.appendChild(btn);
+      });
+    }
+
+    function renderCurrentQuestion() {
+      const visibleList = getVisibleQuestions();
+      if (visibleList.length === 0) return;
+      if (currentQuestionIndex >= visibleList.length) currentQuestionIndex = 0;
+
+      const q = visibleList[currentQuestionIndex];
+      const status = solvedStatus[q.id];
+      const isFullPractice = !activeQuestionIds;
+      const displayNum = isFullPractice ? (q.number || (currentQuestionIndex + 1)) : (currentQuestionIndex + 1);
+      const immediate = !activeExam || activeExam.immediateFeedback;
+      const allowHints = !activeExam || activeExam.allowHints;
+
+      document.getElementById('q-number').textContent = `QUESTION ${displayNum} OF ${visibleList.length}`;
+      document.getElementById('q-category').textContent = q.category || 'SQL Challenge';
+      document.getElementById('q-title').textContent = q.title;
+      document.getElementById('q-points').textContent = `${q.points} pts`;
+      document.getElementById('q-prompt').innerHTML = q.prompt;
+
+      // Difficulty badge
+      const diffEl = document.getElementById('q-difficulty');
+      diffEl.textContent = q.difficulty;
+      if (q.difficulty === 'Beginner') {
+        diffEl.className = 'text-[11px] px-2 py-0.5 rounded-full font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20';
+      } else if (q.difficulty === 'Intermediate') {
+        diffEl.className = 'text-[11px] px-2 py-0.5 rounded-full font-medium bg-amber-500/10 text-amber-400 border border-amber-500/20';
+      } else {
+        diffEl.className = 'text-[11px] px-2 py-0.5 rounded-full font-medium bg-rose-500/10 text-rose-400 border border-rose-500/20';
+      }
+
+      // Flag button state
+      const flagBtn = document.getElementById('btn-flag-q');
+      if (flaggedQuestions[q.id]) {
+        flagBtn.className = 'px-2.5 py-1 rounded-lg text-xs font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/40 transition';
+        flagBtn.textContent = '🚩 Flagged';
+      } else {
+        flagBtn.className = 'px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-800 hover:bg-amber-500/20 text-slate-400 hover:text-amber-300 border border-slate-700 transition';
+        flagBtn.textContent = '🚩 Flag';
+      }
+
+      // Status badge
+      const statusBadge = document.getElementById('q-status-badge');
+      if (status && status.attempts > 0) {
+        if (immediate) {
+          statusBadge.innerHTML = status.passed
+            ? `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">✓ Passed (+${q.points})</span>`
+            : `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-500/15 text-rose-400 border border-rose-500/30">Attempted</span>`;
+        } else {
+          statusBadge.innerHTML = `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">✓ Answer Saved</span>`;
+        }
+      } else {
+        statusBadge.innerHTML = `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium bg-slate-800 text-slate-400 border border-slate-700">Unanswered</span>`;
+      }
+
+      // Expected output columns
+      const refEval = executeReadOnlySafe(q.referenceSQL);
+      if (refEval.success && refEval.results.length > 0) {
+        document.getElementById('q-expected-cols').textContent = refEval.results[0].columns.join(', ');
+      } else {
+        document.getElementById('q-expected-cols').textContent = '(See prompt)';
+      }
+
+      // Hint visibility per exam policy
+      const hintBtn = document.getElementById('btn-toggle-hint');
+      const hintNote = document.getElementById('hint-disabled-note');
+      document.getElementById('q-hint-box').classList.add('hidden');
+      document.getElementById('hint-btn-text').textContent = 'Show Hint';
+      document.getElementById('q-hint-text').textContent = q.hint || 'No hint provided.';
+
+      if (allowHints) {
+        hintBtn.classList.remove('hidden');
+        hintNote.classList.add('hidden');
+      } else {
+        hintBtn.classList.add('hidden');
+        hintNote.classList.remove('hidden');
+      }
+
+      document.getElementById('btn-prev-q').disabled = currentQuestionIndex === 0;
+      document.getElementById('btn-next-q').disabled = currentQuestionIndex === visibleList.length - 1;
+
+      const editor = document.getElementById('sql-editor');
+      editor.value = studentDrafts[q.id] || '';
+      updateLineNumbers();
+
+      document.getElementById('grading-banner').classList.add('hidden');
+    }
+
+    function toggleFlagQuestion() {
+      const visibleList = getVisibleQuestions();
+      const q = visibleList[currentQuestionIndex];
+      if (!q) return;
+      flaggedQuestions[q.id] = !flaggedQuestions[q.id];
+      renderQuestionPills();
+      renderCurrentQuestion();
+    }
+
+    function navigateQuestion(delta) {
+      const visibleList = getVisibleQuestions();
+      const next = currentQuestionIndex + delta;
+      if (next >= 0 && next < visibleList.length) {
+        currentQuestionIndex = next;
+        renderQuestionPills();
+        renderCurrentQuestion();
+      }
+    }
+
+    function toggleHint() {
+      if (activeExam && !activeExam.allowHints) return;
+      const box = document.getElementById('q-hint-box');
+      const btnText = document.getElementById('hint-btn-text');
+      if (box.classList.contains('hidden')) {
+        box.classList.remove('hidden');
+        btnText.textContent = 'Hide Hint';
+      } else {
+        box.classList.add('hidden');
+        btnText.textContent = 'Show Hint';
+      }
+    }
+
+    function saveCurrentDraft() {
+      const visibleList = getVisibleQuestions();
+      if (visibleList.length === 0) return;
+      const q = visibleList[currentQuestionIndex];
+      studentDrafts[q.id] = document.getElementById('sql-editor').value;
+      persistAll();
+      renderQuestionPills();
+    }
+
+    function applyExamSubset(mode) {
+      if (mode === 'all') {
+        activeQuestionIds = null;
+        showToast('Loaded full 100-question curriculum.', 'info');
+      } else if (mode === 'random10' || mode === 'random20') {
+        const count = mode === 'random10' ? 10 : 20;
+        const shuffled = [...questions].sort(() => Math.random() - 0.5);
+        activeQuestionIds = shuffled.slice(0, Math.min(count, questions.length)).map(q => q.id);
+        showToast(`Generated ${activeQuestionIds.length}-question random exam subset.`, 'info');
+      } else if (mode === 'balanced10') {
+        const categories = [...new Set(questions.map(q => q.category))];
+        const picked = [];
+        categories.forEach(cat => {
+          const pool = questions.filter(q => q.category === cat);
+          if (pool.length) {
+            picked.push(pool[Math.floor(Math.random() * pool.length)].id);
+          }
+        });
+        activeQuestionIds = picked;
+        showToast(`Generated balanced ${picked.length}-question exam (1 per module).`, 'info');
+      }
+      currentQuestionIndex = 0;
+      renderAll();
+    }
+
+    function renderQuestionPills() {
+      const container = document.getElementById('question-pills');
+      const visibleList = getVisibleQuestions();
+
+      const searchTerm = (document.getElementById('filter-search')?.value || '').trim().toLowerCase();
+      const modFilter = document.getElementById('filter-module')?.value || 'ALL';
+      const diffFilter = document.getElementById('filter-difficulty')?.value || 'ALL';
+      const statusFilter = document.getElementById('filter-status')?.value || 'ALL';
+
+      const filtered = visibleList.filter((q, idx) => {
+        const displayNum = q.number || (idx + 1);
+        const st = solvedStatus[q.id];
+        const isPassed = !!(st && st.passed);
+        const isAttempted = !!(st && st.attempts > 0 && !st.passed);
+
+        if (modFilter !== 'ALL' && q.category !== modFilter) return false;
+        if (diffFilter !== 'ALL' && q.difficulty !== diffFilter) return false;
+        if (statusFilter === 'SOLVED' && !isPassed) return false;
+        if (statusFilter === 'ATTEMPTED' && !isAttempted) return false;
+        if (statusFilter === 'UNSOLVED' && isPassed) return false;
+
+        if (searchTerm) {
+          const numStr = String(displayNum);
+          const hashNum = '#' + numStr;
+          const qNum = 'q' + numStr;
+          const matchTitle = q.title.toLowerCase().includes(searchTerm);
+          const matchNum = numStr === searchTerm || hashNum === searchTerm || qNum === searchTerm;
+          if (!matchTitle && !matchNum) return false;
+        }
+        return true;
+      });
+
+      document.getElementById('question-count-badge').textContent = `${filtered.length} / ${visibleList.length} Shown`;
+      container.innerHTML = '';
+
+      if (filtered.length === 0) {
+        container.innerHTML = `<div class="col-span-full text-center py-3 text-xs text-slate-500">No questions match current filters.</div>`;
+        return;
+      }
+
+      filtered.forEach(q => {
+        const actualIdx = visibleList.findIndex(item => item.id === q.id);
+        const displayNum = q.number || (actualIdx + 1);
+        const status = solvedStatus[q.id];
+        const isActive = actualIdx === currentQuestionIndex;
+        const isPassed = status && status.passed;
+        const isAttempted = status && status.attempts > 0 && !isPassed;
+
+        const btn = document.createElement('button');
+        btn.title = `Q${displayNum}: ${q.title} (${q.difficulty})`;
+        btn.onclick = () => {
+          currentQuestionIndex = actualIdx;
+          renderQuestionPills();
+          renderCurrentQuestion();
+        };
+
+        let baseClasses = 'py-1 px-1 rounded text-[11px] font-mono font-semibold transition flex items-center justify-center border ';
+        if (isActive) {
+          baseClasses += 'bg-cyan-500/25 text-cyan-200 border-cyan-400 ring-1 ring-cyan-400/50';
+        } else if (isPassed) {
+          baseClasses += 'bg-emerald-500/15 text-emerald-400 border-emerald-500/40 hover:bg-emerald-500/25';
+        } else if (isAttempted) {
+          baseClasses += 'bg-amber-500/15 text-amber-300 border-amber-500/30 hover:bg-amber-500/25';
+        } else {
+          baseClasses += 'bg-slate-950 text-slate-400 border-slate-800 hover:border-slate-700 hover:text-slate-200';
+        }
+
+        btn.className = baseClasses;
+        btn.textContent = displayNum;
+        container.appendChild(btn);
+      });
+    }
+
+    function renderCurrentQuestion() {
+      const visibleList = getVisibleQuestions();
+      if (visibleList.length === 0) return;
+      if (currentQuestionIndex >= visibleList.length) currentQuestionIndex = 0;
+
+      const q = visibleList[currentQuestionIndex];
+      const status = solvedStatus[q.id];
+      const displayNum = q.number || (currentQuestionIndex + 1);
+
+      document.getElementById('q-number').textContent = `QUESTION #${displayNum} (${currentQuestionIndex + 1} OF ${visibleList.length})`;
+      document.getElementById('q-category').textContent = q.category || 'SQL Challenge';
+      document.getElementById('q-title').textContent = q.title;
+      document.getElementById('q-points').textContent = `${q.points} pts`;
+      document.getElementById('q-prompt').innerHTML = q.prompt;
+
+      // Difficulty badge styling
+      const diffEl = document.getElementById('q-difficulty');
+      diffEl.textContent = q.difficulty;
+      if (q.difficulty === 'Beginner' || q.difficulty === 'Easy') {
+        diffEl.className = 'text-[11px] px-2 py-0.5 rounded-full font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20';
+      } else if (q.difficulty === 'Intermediate' || q.difficulty === 'Medium') {
+        diffEl.className = 'text-[11px] px-2 py-0.5 rounded-full font-medium bg-amber-500/10 text-amber-400 border border-amber-500/20';
+      } else {
+        diffEl.className = 'text-[11px] px-2 py-0.5 rounded-full font-medium bg-rose-500/10 text-rose-400 border border-rose-500/20';
+      }
+
+      // Status badge
+      const statusBadge = document.getElementById('q-status-badge');
+      if (status && status.passed) {
+        statusBadge.innerHTML = `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">✓ Solved (+${q.points})</span>`;
+      } else {
+        statusBadge.innerHTML = `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium bg-slate-800 text-slate-400 border border-slate-700">Unsolved</span>`;
+      }
+
+      // Compute expected columns dynamically from referenceSQL
+      const refEval = executeReadOnlySafe(q.referenceSQL);
+      if (refEval.success && refEval.results.length > 0) {
+        document.getElementById('q-expected-cols').textContent = refEval.results[0].columns.join(', ');
+      } else {
+        document.getElementById('q-expected-cols').textContent = '(Run reference query to inspect)';
+      }
+
+      // Hint box reset
+      document.getElementById('q-hint-box').classList.add('hidden');
+      document.getElementById('hint-btn-text').textContent = 'Show Hint';
+      document.getElementById('q-hint-text').textContent = q.hint || 'No hint provided for this question.';
+
+      // Navigation buttons
+      document.getElementById('btn-prev-q').disabled = currentQuestionIndex === 0;
+      document.getElementById('btn-next-q').disabled = currentQuestionIndex === visibleList.length - 1;
+
+      // Load student draft into editor
+      const editor = document.getElementById('sql-editor');
+      editor.value = studentDrafts[q.id] || '';
+      updateLineNumbers();
+
+      // Hide grading banner from previous question
+      document.getElementById('grading-banner').classList.add('hidden');
+    }
+
+    function navigateQuestion(delta) {
+      const visibleList = getVisibleQuestions();
+      const next = currentQuestionIndex + delta;
+      if (next >= 0 && next < visibleList.length) {
+        currentQuestionIndex = next;
+        renderQuestionPills();
+        renderCurrentQuestion();
+      }
+    }
+
+    function toggleHint() {
+      const box = document.getElementById('q-hint-box');
+      const btnText = document.getElementById('hint-btn-text');
+      if (box.classList.contains('hidden')) {
+        box.classList.remove('hidden');
+        btnText.textContent = 'Hide Hint';
+      } else {
+        box.classList.add('hidden');
+        btnText.textContent = 'Show Hint';
+      }
+    }
+
+    function saveCurrentDraft() {
+      const visibleList = getVisibleQuestions();
+      if (visibleList.length === 0) return;
+      const q = visibleList[currentQuestionIndex];
+      studentDrafts[q.id] = document.getElementById('sql-editor').value;
+      persistAll();
+    }
+
+    // -------------------------------------------------------------------------
+    // 7. INTERACTIVE SCHEMA EXPLORER
+    // -------------------------------------------------------------------------
+    function renderSchemaExplorer() {
+      const container = document.getElementById('schema-list');
+      container.innerHTML = '';
+
+      const tablesRes = db.exec("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name;");
+      if (!tablesRes.length) return;
+
+      const tableNames = tablesRes[0].values.map(v => v[0]);
+
+      tableNames.forEach(tableName => {
+        const infoRes = db.exec(`PRAGMA table_info(${tableName});`);
+        const countRes = db.exec(`SELECT COUNT(*) FROM ${tableName};`);
+        const rowCount = countRes[0].values[0][0];
+        const columns = infoRes[0].values; // [cid, name, type, notnull, dflt_value, pk]
+        const isExpanded = !!expandedSchemaTables[tableName];
+
+        const card = document.createElement('div');
+        card.className = 'bg-slate-950 border border-slate-800/90 rounded-lg overflow-hidden';
+
+        let colsHtml = columns.map(col => {
+          const isPk = col[5] === 1;
+          return `
+            <div class="flex items-center justify-between py-1 px-2.5 text-xs border-b border-slate-900/80 last:border-0 hover:bg-slate-900/50">
+              <div class="flex items-center gap-1.5 font-mono">
+                ${isPk ? '<span title="Primary Key" class="text-amber-400 text-[10px]">🔑</span>' : '<span class="w-3 inline-block"></span>'}
+                <span class="text-slate-200">${col[1]}</span>
+              </div>
+              <span class="font-mono text-[11px] text-cyan-400/80">${col[2]}</span>
+            </div>
+          `;
+        }).join('');
+
+        // Preview sample rows if expanded
+        let previewHtml = '';
+        if (isExpanded) {
+          const sampleRes = db.exec(`SELECT * FROM ${tableName} LIMIT 4;`);
+          if (sampleRes.length > 0) {
+            const sCols = sampleRes[0].columns;
+            const sRows = sampleRes[0].values;
+            previewHtml = `
+              <div class="border-t border-slate-800 bg-slate-900/40 p-2 overflow-x-auto">
+                <div class="text-[10px] uppercase tracking-wider text-slate-500 mb-1.5 font-semibold">Sample Rows (Top 4)</div>
+                <table class="w-full text-left font-mono text-[11px]">
+                  <thead>
+                    <tr class="text-slate-400 border-b border-slate-800">
+                      ${sCols.map(c => `<th class="py-1 px-1.5 font-medium">${c}</th>`).join('')}
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-slate-800/50 text-slate-300">
+                    ${sRows.map(r => `<tr>${r.map(val => `<td class="py-1 px-1.5 whitespace-nowrap">${val === null ? '<span class="text-slate-600">NULL</span>' : escapeHtml(String(val))}</td>`).join('')}</tr>`).join('')}
+                  </tbody>
+                </table>
+              </div>
+            `;
+          }
+        }
+
+        card.innerHTML = `
+          <button onclick="toggleSchemaTable('${tableName}')" class="w-full px-3 py-2 flex items-center justify-between bg-slate-900/70 hover:bg-slate-850 transition text-left">
+            <div class="flex items-center gap-2">
+              <span class="text-xs text-slate-500">${isExpanded ? '▼' : '▶'}</span>
+              <span class="font-mono text-xs font-semibold text-emerald-300">${tableName}</span>
+            </div>
+            <span class="text-[11px] font-mono text-slate-500">${rowCount} rows</span>
+          </button>
+          <div class="divide-y divide-slate-900">${colsHtml}</div>
+          ${previewHtml}
+        `;
+        container.appendChild(card);
+      });
+    }
+
+    function toggleSchemaTable(tableName) {
+      expandedSchemaTables[tableName] = !expandedSchemaTables[tableName];
+      renderSchemaExplorer();
+    }
+
+    // -------------------------------------------------------------------------
+    // 8. SQL EXECUTION & AUTOMATED GRADING ENGINE
+    // -------------------------------------------------------------------------
+    function runStudentQuery() {
+      const sqlText = document.getElementById('sql-editor').value.trim();
+      if (!sqlText) {
+        showToast('Please enter a SQL query first.', 'warning');
+        return null;
+      }
+
+      const execOut = executeReadOnlySafe(sqlText);
+      renderQueryResults(execOut);
+      return execOut;
+    }
+
+    function renderQueryResults(execOut) {
+      const container = document.getElementById('results-container');
+      const metaEl = document.getElementById('result-meta');
+      const timeEl = document.getElementById('exec-time');
+
+      if (!execOut.success) {
+        metaEl.textContent = 'SQL Error';
+        metaEl.className = 'text-xs font-mono text-rose-400';
+        timeEl.textContent = '';
+        container.className = 'p-4 flex-1 overflow-x-auto flex flex-col justify-start items-stretch text-left';
+        container.innerHTML = `
+          <div class="bg-rose-950/40 border border-rose-500/40 rounded-xl p-4 text-rose-200">
+            <div class="flex items-center gap-2 font-semibold text-sm text-rose-400 mb-1">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <circle cx="12" cy="12" r="10"></circle>
+                <line x1="12" y1="8" x2="12" y2="12"></line>
+                <line x1="12" y1="16" x2="12.01" y2="16"></line>
+              </svg>
+              <span>SQLite Syntax / Runtime Error</span>
+            </div>
+            <pre class="font-mono text-xs whitespace-pre-wrap text-rose-200/90 mt-2">${escapeHtml(execOut.error)}</pre>
+          </div>
+        `;
+        return;
+      }
+
+      timeEl.textContent = `Executed in ${execOut.elapsed} ms`;
+
+      if (!execOut.results || execOut.results.length === 0) {
+        metaEl.textContent = '0 rows returned';
+        metaEl.className = 'text-xs font-mono text-slate-400';
+        container.className = 'p-4 flex-1 flex flex-col justify-center items-center text-center';
+        container.innerHTML = `
+          <p class="text-xs text-slate-400 font-mono">Query executed successfully, but returned 0 rows (or no SELECT output).</p>
+        `;
+        return;
+      }
+
+      // Take the last result set if multiple statements were executed
+      const lastResult = execOut.results[execOut.results.length - 1];
+      const cols = lastResult.columns;
+      const rows = lastResult.values;
+
+      metaEl.textContent = `${rows.length} row${rows.length === 1 ? '' : 's'} × ${cols.length} col${cols.length === 1 ? '' : 's'}`;
+      metaEl.className = 'text-xs font-mono text-emerald-400';
+      container.className = 'flex-1 overflow-auto max-h-[360px]';
+
+      const tableHtml = `
+        <table class="w-full text-left border-collapse font-mono text-xs">
+          <thead class="bg-slate-950 sticky top-0 z-10 border-b border-slate-800">
+            <tr>
+              <th class="py-2.5 px-3 text-slate-600 font-normal select-none w-10">#</th>
+              ${cols.map(c => `<th class="py-2.5 px-3 text-cyan-300 font-semibold whitespace-nowrap">${escapeHtml(c)}</th>`).join('')}
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-800/60">
+            ${rows.map((row, rIdx) => `
+              <tr class="hover:bg-slate-800/40 transition-colors">
+                <td class="py-2 px-3 text-slate-600 select-none">${rIdx + 1}</td>
+                ${row.map(cell => `
+                  <td class="py-2 px-3 text-slate-200 whitespace-nowrap">
+                    ${cell === null ? '<span class="text-slate-600 italic">NULL</span>' : escapeHtml(String(cell))}
+                  </td>
+                `).join('')}
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      `;
+      container.innerHTML = tableHtml;
+    }
+
+    function submitAndGradeQuery() {
+      const visibleList = getVisibleQuestions();
+      const q = visibleList[currentQuestionIndex];
+      const studentSQL = document.getElementById('sql-editor').value.trim();
+
+      if (!studentSQL) {
+        showToast('Write your SQL query before submitting.', 'warning');
+        return;
+      }
+
+      studentDrafts[q.id] = studentSQL;
+      const immediate = !activeExam || activeExam.immediateFeedback;
+      const studentExec = executeReadOnlySafe(studentSQL);
+      renderQueryResults(studentExec);
+
+      // Evaluate accuracy internally
+      let passed = false;
+      let failureReason = '';
+
+      if (!studentExec.success) {
+        failureReason = 'Fix the SQL syntax/runtime error above before your solution can pass.';
+      } else if (!studentExec.results || studentExec.results.length === 0) {
+        failureReason = 'Your query did not return a SELECT result table.';
+      } else {
+        const refExec = executeReadOnlySafe(q.referenceSQL);
+        if (refExec.success && refExec.results.length > 0) {
+          const studentRes = studentExec.results[studentExec.results.length - 1];
+          const expectedRes = refExec.results[refExec.results.length - 1];
+          const strictOrderFlag = q.strictOrder !== undefined ? q.strictOrder : q.orderMatters;
+          const comparison = compareResultSets(studentRes, expectedRes, strictOrderFlag);
+          passed = comparison.passed;
+          failureReason = comparison.reason || '';
+        }
+      }
+
+      recordAttempt(q, passed, studentSQL);
+
+      renderQuestionPills();
+      renderCurrentQuestion();
+      updateScoreHeader();
+
+      if (immediate) {
+        if (passed) {
+          showGradingBanner(
+            true,
+            `Accepted! +${q.points} Points Awarded`,
+            `Your query matched all expected rows and column schemas accurately.`
+          );
+          showToast(`Question Passed! (+${q.points} pts)`, 'success');
+        } else {
+          showGradingBanner(false, 'Incorrect Output', failureReason);
+        }
+      } else {
+        // Strict Exam Mode: Confirm answer saved without leaking reference answer verdict
+        const banner = document.getElementById('grading-banner');
+        banner.classList.remove('hidden');
+        banner.className = 'rounded-xl border border-cyan-500/40 bg-cyan-950/30 p-4 flex items-start gap-3';
+        banner.innerHTML = `
+          <div class="w-7 h-7 rounded-full bg-cyan-500/20 text-cyan-300 flex items-center justify-center shrink-0 mt-0.5 font-bold">✓</div>
+          <div>
+            <h4 class="text-sm font-bold text-cyan-300">Answer Saved for Grading</h4>
+            <p class="text-xs text-cyan-200/80 mt-0.5">Your SQL query has been recorded. You may update it anytime before clicking <strong>Finish & Submit Exam</strong>.</p>
+          </div>
+        `;
+        showToast('Answer recorded!', 'info');
+      }
+    }
+
+    function updateScoreHeader() {
+      const visibleList = getVisibleQuestions();
+      const totalPossible = visibleList.reduce((sum, q) => sum + Number(q.points || 0), 0);
+      const immediate = !activeExam || activeExam.immediateFeedback;
+      let earned = 0;
+      let answeredCount = 0;
+
+      visibleList.forEach(q => {
+        const st = solvedStatus[q.id];
+        if (st && st.attempts > 0) answeredCount++;
+        if (st && st.passed) earned += Number(q.points || 0);
+      });
+
+      const headerLabel = document.getElementById('header-score-label');
+      const headerScore = document.getElementById('header-score');
+
+      if (!activeExam) {
+        headerLabel.textContent = 'Lobby:';
+        headerScore.textContent = `${publishedExams.length} Exams`;
+      } else if (immediate || examSubmittedFinal) {
+        headerLabel.textContent = 'Score:';
+        headerScore.textContent = `${earned} / ${totalPossible}`;
+      } else {
+        headerLabel.textContent = 'Answered:';
+        headerScore.textContent = `${answeredCount} / ${visibleList.length}`;
+      }
+
+      document.getElementById('progress-text').textContent = `${answeredCount} of ${visibleList.length} Answered`;
+      const pct = visibleList.length > 0 ? Math.round((answeredCount / visibleList.length) * 100) : 0;
+      document.getElementById('progress-bar').style.width = `${pct}%`;
+    }
+
+    function confirmFinishExam() {
+      const visibleList = getVisibleQuestions();
+      const unanswered = visibleList.filter(q => !(solvedStatus[q.id] && solvedStatus[q.id].attempts > 0) && !(studentDrafts[q.id] && studentDrafts[q.id].trim())).length;
+      const msg = document.getElementById('confirm-submit-msg');
+      if (unanswered > 0) {
+        msg.innerHTML = `You still have <strong class="text-amber-300">${unanswered} unanswered question(s)</strong> out of ${visibleList.length}. Any unsubmitted drafts will be automatically evaluated. Are you sure you want to submit your exam?`;
+      } else {
+        msg.textContent = `All ${visibleList.length} questions have been answered. Submit now to generate your official exam score certificate?`;
+      }
+      document.getElementById('confirm-submit-modal').classList.remove('hidden');
+    }
+
+    function finalizeAndGradeEntireExam() {
+      document.getElementById('confirm-submit-modal').classList.add('hidden');
+      if (timerInterval) clearInterval(timerInterval);
+
+      const visibleList = getVisibleQuestions();
+      // Auto-grade any drafted queries that weren't explicitly submitted yet
+      visibleList.forEach(q => {
+        const draft = (studentDrafts[q.id] || '').trim();
+        const prev = solvedStatus[q.id];
+        const sqlToGrade = (prev && prev.submittedSQL) ? prev.submittedSQL : draft;
+        if (sqlToGrade) {
+          const studentExec = executeReadOnlySafe(sqlToGrade);
+          let passed = false;
+          if (studentExec.success && studentExec.results && studentExec.results.length > 0) {
+            const refExec = executeReadOnlySafe(q.referenceSQL);
+            if (refExec.success && refExec.results.length > 0) {
+              const strictOrderFlag = q.strictOrder !== undefined ? q.strictOrder : q.orderMatters;
+              passed = compareResultSets(
+                studentExec.results[studentExec.results.length - 1],
+                refExec.results[refExec.results.length - 1],
+                strictOrderFlag
+              ).passed;
+            }
+          }
+          solvedStatus[q.id] = {
+            passed,
+            earned: passed ? Number(q.points || 0) : 0,
+            attempts: Math.max(1, prev ? prev.attempts : 1),
+            submittedSQL: sqlToGrade
+          };
+        }
+      });
+
+      examSubmittedFinal = true;
+      updateScoreHeader();
+
+      const report = buildReportData();
+      completedSubmissions.unshift(report);
+      persistAll();
+      renderExamHistory();
+      displayReportInModal(report);
+      showToast('Exam submitted and graded!', 'success');
+    }
+
+    // -------------------------------------------------------------------------
+    // 10. MODE SWITCHER, ADMIN PIN & EXAM GENERATOR
+    // -------------------------------------------------------------------------
+    function requestInstructorMode() {
+      if (testSettings.adminPin && !adminUnlockedSession) {
+        document.getElementById('pin-verify-input').value = '';
+        document.getElementById('admin-pin-modal').classList.remove('hidden');
+        setTimeout(() => document.getElementById('pin-verify-input').focus(), 50);
+        return;
+      }
+      switchMode('instructor');
+    }
+
+    function verifyAdminPin() {
+      const entered = document.getElementById('pin-verify-input').value;
+      if (entered === testSettings.adminPin) {
+        adminUnlockedSession = true;
+        document.getElementById('admin-pin-modal').classList.add('hidden');
+        switchMode('instructor');
+        showToast('Admin studio unlocked.', 'success');
+      } else {
+        showToast('Incorrect Admin PIN.', 'error');
+      }
+    }
+
+    function updateAdminPin(val) {
+      testSettings.adminPin = val.trim();
+      adminUnlockedSession = true;
+      const lockIcon = document.getElementById('admin-lock-icon');
+      if (testSettings.adminPin) {
+        lockIcon.classList.remove('hidden');
+        showToast('Admin PIN lock enabled.', 'info');
+      } else {
+        lockIcon.classList.add('hidden');
+        showToast('Admin PIN lock removed.', 'info');
+      }
+      persistAll();
+    }
+
+    function switchMode(mode) {
+      const lobbyView = document.getElementById('view-lobby');
+      const studentView = document.getElementById('view-student');
+      const instructorView = document.getElementById('view-instructor');
+
+      const tabLobby = document.getElementById('tab-lobby');
+      const tabStudent = document.getElementById('tab-student');
+      const tabInstructor = document.getElementById('tab-instructor');
+
+      const activeClass = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all flex items-center gap-1.5 bg-slate-800 text-emerald-400 shadow-sm';
+      const inactiveClass = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all flex items-center gap-1.5 text-slate-400 hover:text-slate-200';
+
+      lobbyView.classList.add('hidden');
+      studentView.classList.add('hidden');
+      studentView.classList.remove('flex');
+      instructorView.classList.add('hidden');
+      instructorView.classList.remove('flex');
+
+      tabLobby.className = inactiveClass;
+      tabStudent.className = inactiveClass;
+      tabInstructor.className = inactiveClass;
+
+      if (mode === 'lobby') {
+        lobbyView.classList.remove('hidden');
+        tabLobby.className = activeClass;
+        renderLobbyExams();
+        renderExamHistory();
+      } else if (mode === 'student') {
+        if (!activeExam) {
+          // Default to first published exam if student clicks Take Exam directly
+          const defaultEx = publishedExams[0];
+          if (defaultEx) {
+            if (!document.getElementById('lobby-student-name').value.trim()) {
+              document.getElementById('lobby-student-name').value = 'Student Candidate';
+              document.getElementById('lobby-student-id').value = 'STU-001';
+            }
+            launchExam(defaultEx.id);
+            return;
+          }
+        }
+        studentView.classList.remove('hidden');
+        studentView.classList.add('flex');
+        tabStudent.className = activeClass;
+        renderQuestionPills();
+        renderCurrentQuestion();
+        updateScoreHeader();
+      } else {
+        instructorView.classList.remove('hidden');
+        instructorView.classList.add('flex');
+        tabInstructor.className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all flex items-center gap-1.5 bg-slate-800 text-cyan-400 shadow-sm';
+        renderExamQuestionPicker();
+        renderPublishedExamsAdmin();
+        renderInstructorList();
+      }
+    }
+
+    function switchAdminSubtab(sub) {
+      const pExam = document.getElementById('admin-panel-exam-gen');
+      const pBank = document.getElementById('admin-panel-q-bank');
+      const bExam = document.getElementById('subtab-exam-gen');
+      const bBank = document.getElementById('subtab-q-bank');
+
+      if (sub === 'exam-gen') {
+        pExam.classList.remove('hidden');
+        pExam.classList.add('grid');
+        pBank.classList.add('hidden');
+        pBank.classList.remove('grid');
+        bExam.className = 'px-3.5 py-2 rounded-lg text-xs font-semibold bg-indigo-600 text-white shadow transition';
+        bBank.className = 'px-3.5 py-2 rounded-lg text-xs font-semibold bg-slate-850 text-slate-300 hover:text-white border border-slate-700 transition';
+      } else {
+        pExam.classList.add('hidden');
+        pExam.classList.remove('grid');
+        pBank.classList.remove('hidden');
+        pBank.classList.add('grid');
+        bBank.className = 'px-3.5 py-2 rounded-lg text-xs font-semibold bg-indigo-600 text-white shadow transition';
+        bExam.className = 'px-3.5 py-2 rounded-lg text-xs font-semibold bg-slate-850 text-slate-300 hover:text-white border border-slate-700 transition';
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // 11. ADMIN EXAM BUILDER & PUBLISHED EXAMS MANAGER
+    // -------------------------------------------------------------------------
+    function generateRandomExamCode() {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      let suffix = '';
+      for (let i = 0; i < 4; i++) suffix += chars[Math.floor(Math.random() * chars.length)];
+      document.getElementById('ex-code').value = `SQL-2026-${suffix}`;
+    }
+
+    function resetExamBuilderForm() {
+      editingExamId = null;
+      document.getElementById('exam-builder-heading').textContent = 'Generate New SQL Exam';
+      document.getElementById('ex-title').value = '';
+      document.getElementById('ex-course').value = '';
+      generateRandomExamCode();
+      document.getElementById('ex-duration').value = '45';
+      document.getElementById('ex-pass-pct').value = '70';
+      document.getElementById('ex-shuffle').checked = true;
+      document.getElementById('ex-allow-hints').checked = false;
+      document.getElementById('ex-immediate-feedback').checked = false;
+      selectedExamQuestionIds.clear();
+      renderExamQuestionPicker();
+    }
+
+    function autoSelectExamQuestions(preset) {
+      selectedExamQuestionIds.clear();
+      const pickRandom = (arr, n) => [...arr].sort(() => Math.random() - 0.5).slice(0, n);
+
+      if (preset === 'balanced10') {
+        const cats = [...new Set(questions.map(q => q.category))];
+        cats.forEach(c => {
+          const pool = questions.filter(q => q.category === c);
+          if (pool.length) selectedExamQuestionIds.add(pool[Math.floor(Math.random() * pool.length)].id);
+        });
+      } else if (preset === 'beginner12') {
+        const pool = questions.filter(q => (q.number || 0) <= 30 || q.difficulty === 'Beginner');
+        pickRandom(pool, 12).forEach(q => selectedExamQuestionIds.add(q.id));
+      } else if (preset === 'intermediate15') {
+        const pool = questions.filter(q => (q.number || 0) >= 31 && (q.number || 0) <= 70);
+        pickRandom(pool, 15).forEach(q => selectedExamQuestionIds.add(q.id));
+      } else if (preset === 'advanced12') {
+        const pool = questions.filter(q => (q.number || 0) >= 71 || q.difficulty === 'Advanced');
+        pickRandom(pool, 12).forEach(q => selectedExamQuestionIds.add(q.id));
+      } else if (preset === 'comprehensive25') {
+        pickRandom(questions, 25).forEach(q => selectedExamQuestionIds.add(q.id));
+      }
+
+      // Sort selected IDs by question number
+      const ordered = [...selectedExamQuestionIds].sort((a, b) => {
+        const qa = questions.find(q => q.id === a);
+        const qb = questions.find(q => q.id === b);
+        return (qa?.number || 999) - (qb?.number || 999);
+      });
+      selectedExamQuestionIds = new Set(ordered);
+      renderExamQuestionPicker();
+      showToast(`Selected ${selectedExamQuestionIds.size} questions for exam.`, 'info');
+    }
+
+    function autoSelectCustomMix() {
+      const nBeg = Math.max(0, parseInt(document.getElementById('mix-beg').value, 10) || 0);
+      const nInt = Math.max(0, parseInt(document.getElementById('mix-int').value, 10) || 0);
+      const nAdv = Math.max(0, parseInt(document.getElementById('mix-adv').value, 10) || 0);
+
+      selectedExamQuestionIds.clear();
+      const pick = (diff, count) => {
+        const pool = questions.filter(q => q.difficulty === diff).sort(() => Math.random() - 0.5);
+        pool.slice(0, count).forEach(q => selectedExamQuestionIds.add(q.id));
+      };
+      pick('Beginner', nBeg);
+      pick('Intermediate', nInt);
+      pick('Advanced', nAdv);
+
+      renderExamQuestionPicker();
+      showToast(`Generated custom mix (${selectedExamQuestionIds.size} questions).`, 'info');
+    }
+
+    function clearExamSelection() {
+      selectedExamQuestionIds.clear();
+      renderExamQuestionPicker();
+    }
+
+    function toggleExamQuestionSelection(qId) {
+      if (selectedExamQuestionIds.has(qId)) {
+        selectedExamQuestionIds.delete(qId);
+      } else {
+        selectedExamQuestionIds.add(qId);
+      }
+      renderExamQuestionPicker();
+    }
+
+    function renderExamQuestionPicker() {
+      const list = document.getElementById('ex-question-picker-list');
+      const summary = document.getElementById('ex-selected-summary');
+      if (!list || !summary) return;
+
+      const selectedQs = [...selectedExamQuestionIds]
+        .map(id => questions.find(q => q.id === id))
+        .filter(Boolean);
+      const totalPts = selectedQs.reduce((s, q) => s + Number(q.points || 0), 0);
+      summary.textContent = `${selectedQs.length} Qs · ${totalPts} Total Pts`;
+
+      const search = (document.getElementById('ex-picker-search')?.value || '').trim().toLowerCase();
+      const mod = document.getElementById('ex-picker-module')?.value || 'ALL';
+      const diff = document.getElementById('ex-picker-diff')?.value || 'ALL';
+
+      const filtered = questions.filter((q, idx) => {
+        const num = q.number || (idx + 1);
+        if (mod !== 'ALL' && q.category !== mod) return false;
+        if (diff !== 'ALL' && q.difficulty !== diff) return false;
+        if (search) {
+          const matchTitle = q.title.toLowerCase().includes(search);
+          const matchNum = String(num) === search || ('#' + num) === search;
+          if (!matchTitle && !matchNum) return false;
+        }
+        return true;
+      });
+
+      list.innerHTML = filtered.map((q, idx) => {
+        const checked = selectedExamQuestionIds.has(q.id);
+        const num = q.number || (idx + 1);
+        return `
+          <label class="flex items-center justify-between gap-2 px-3 py-2 hover:bg-slate-900/90 cursor-pointer text-xs ${checked ? 'bg-indigo-950/30' : ''}">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleExamQuestionSelection('${q.id}')"
+                class="rounded bg-slate-900 border-slate-700 text-emerald-500 focus:ring-0" />
+              <span class="font-mono text-cyan-400 shrink-0">#${num}</span>
+              <span class="text-slate-200 truncate">${escapeHtml(q.title)}</span>
+            </div>
+            <div class="flex items-center gap-2 shrink-0 font-mono text-[11px]">
+              <span class="text-slate-500 hidden sm:inline">${q.difficulty}</span>
+              <span class="text-emerald-400">${q.points}p</span>
+            </div>
+          </label>
+        `;
+      }).join('');
+    }
+
+    function publishGeneratedExam() {
+      const title = document.getElementById('ex-title').value.trim();
+      const course = document.getElementById('ex-course').value.trim() || 'CS-302 Database Systems';
+      let code = document.getElementById('ex-code').value.trim().toUpperCase();
+      if (!code) {
+        generateRandomExamCode();
+        code = document.getElementById('ex-code').value.trim().toUpperCase();
+      }
+      const durationMinutes = Math.max(0, parseInt(document.getElementById('ex-duration').value, 10) || 0);
+      const passPercentage = Math.min(100, Math.max(1, parseInt(document.getElementById('ex-pass-pct').value, 10) || 70));
+      const shuffleQuestions = document.getElementById('ex-shuffle').checked;
+      const allowHints = document.getElementById('ex-allow-hints').checked;
+      const immediateFeedback = document.getElementById('ex-immediate-feedback').checked;
+      const questionIds = [...selectedExamQuestionIds];
+
+      if (!title) {
+        showToast('Please enter an Exam Title.', 'warning');
+        return;
+      }
+      if (questionIds.length === 0) {
+        showToast('Select at least 1 question for the exam.', 'warning');
+        return;
+      }
+
+      if (editingExamId) {
+        const idx = publishedExams.findIndex(e => e.id === editingExamId);
+        if (idx !== -1) {
+          publishedExams[idx] = {
+            ...publishedExams[idx],
+            title, course, code, durationMinutes, passPercentage,
+            shuffleQuestions, allowHints, immediateFeedback, questionIds
+          };
+          showToast(`Exam "${title}" updated!`, 'success');
+        }
+      } else {
+        const newExam = {
+          id: 'exam-' + Date.now(),
+          title,
+          course,
+          code,
+          durationMinutes,
+          passPercentage,
+          shuffleQuestions,
+          allowHints,
+          immediateFeedback,
+          questionIds
+        };
+        publishedExams.unshift(newExam);
+        showToast(`Published "${title}" (Code: ${code}) to Student Lobby!`, 'success');
+      }
+
+      persistAll();
+      renderLobbyExams();
+      renderPublishedExamsAdmin();
+      resetExamBuilderForm();
+    }
+
+    function editPublishedExam(examId) {
+      const ex = publishedExams.find(e => e.id === examId);
+      if (!ex) return;
+      editingExamId = ex.id;
+      document.getElementById('exam-builder-heading').textContent = `Editing Exam: ${ex.code}`;
+      document.getElementById('ex-title').value = ex.title;
+      document.getElementById('ex-course').value = ex.course || '';
+      document.getElementById('ex-code').value = ex.code;
+      document.getElementById('ex-duration').value = String(ex.durationMinutes || 0);
+      document.getElementById('ex-pass-pct').value = String(ex.passPercentage || 70);
+      document.getElementById('ex-shuffle').checked = !!ex.shuffleQuestions;
+      document.getElementById('ex-allow-hints').checked = !!ex.allowHints;
+      document.getElementById('ex-immediate-feedback').checked = !!ex.immediateFeedback;
+      selectedExamQuestionIds = new Set(ex.questionIds);
+      renderExamQuestionPicker();
+    }
+
+    function deletePublishedExam(examId) {
+      if (publishedExams.length <= 1) {
+        showToast('At least one published exam must remain.', 'warning');
+        return;
+      }
+      publishedExams = publishedExams.filter(e => e.id !== examId);
+      persistAll();
+      renderLobbyExams();
+      renderPublishedExamsAdmin();
+      showToast('Exam deleted.', 'info');
+    }
+
+    function buildShareableExamPayload(exam) {
+      const customQuestions = exam.questionIds
+        .map(id => questions.find(q => q.id === id))
+        .filter(q => q && !DEFAULT_QUESTIONS.some(dq => dq.id === q.id));
+      return { exam, customQuestions };
+    }
+
+    function copyExamShareLink(examId) {
+      const ex = publishedExams.find(e => e.id === examId);
+      if (!ex) return;
+      const payload = buildShareableExamPayload(ex);
+      const encoded = encodeURIComponent(btoa(unescape(encodeURIComponent(JSON.stringify(payload)))));
+      const baseUrl = window.location.href.split('#')[0];
+      const shareUrl = `${baseUrl}#exam=${encoded}`;
+
+      navigator.clipboard.writeText(shareUrl).then(() => {
+        showToast(`Shareable Exam Link for ${ex.code} copied to clipboard!`, 'success');
+      }).catch(() => {
+        showToast(`Exam Code: ${ex.code}`, 'info');
+      });
+    }
+
+    function exportSingleExamJSON(examId) {
+      const ex = publishedExams.find(e => e.id === examId);
+      if (!ex) return;
+      const payload = buildShareableExamPayload(ex);
+      downloadFile(JSON.stringify(payload, null, 2), `${ex.code.toLowerCase()}.json`, 'application/json');
+      showToast(`Exported ${ex.code}.json`, 'success');
+    }
+
+    function renderPublishedExamsAdmin() {
+      const list = document.getElementById('published-exams-list');
+      const countEl = document.getElementById('published-exams-count');
+      if (!list) return;
+      if (countEl) countEl.textContent = publishedExams.length;
+
+      list.innerHTML = publishedExams.map(ex => {
+        const validQs = ex.questionIds.map(id => questions.find(q => q.id === id)).filter(Boolean);
+        const pts = validQs.reduce((s, q) => s + Number(q.points || 0), 0);
+        return `
+          <div class="bg-slate-950 border border-slate-800 rounded-xl p-3.5 space-y-2.5">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <div class="flex items-center gap-2">
+                  <span class="text-xs font-mono font-bold text-cyan-400">${escapeHtml(ex.code)}</span>
+                  <span class="text-xs font-bold text-white">${escapeHtml(ex.title)}</span>
+                </div>
+                <div class="text-[11px] text-slate-400 mt-0.5 font-mono">
+                  ${validQs.length} Qs • ${pts} pts • ${ex.durationMinutes > 0 ? ex.durationMinutes + 'm' : 'Untimed'} • Pass ${ex.passPercentage}%
+                </div>
+              </div>
+              <button onclick="deletePublishedExam('${ex.id}')" title="Delete Exam" class="text-xs text-rose-400 hover:text-rose-300 px-1.5 py-0.5 rounded bg-rose-950/40">✕</button>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5 pt-1 border-t border-slate-900">
+              <button onclick="copyExamShareLink('${ex.id}')" class="px-2.5 py-1 rounded bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/30 text-[11px] font-medium transition">
+                🔗 Copy Share Link
+              </button>
+              <button onclick="exportSingleExamJSON('${ex.id}')" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] transition">
+                ⬇ JSON
+              </button>
+              <button onclick="editPublishedExam('${ex.id}')" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] transition">
+                Edit
+              </button>
+              <button onclick="launchExam('${ex.id}')" class="ml-auto px-2.5 py-1 rounded bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/30 text-[11px] font-semibold transition">
+                Preview ▶
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // -------------------------------------------------------------------------
+    // 9. EDITOR UX HELPERS (LINE NUMBERS, TAB SUPPORT, CTRL+ENTER)
+    // -------------------------------------------------------------------------
+    function updateLineNumbers() {
+      const editor = document.getElementById('sql-editor');
+      const lineNumbers = document.getElementById('line-numbers');
+      const lines = editor.value.split('\n').length;
+      lineNumbers.innerHTML = Array.from({ length: Math.max(lines, 1) }, (_, i) => i + 1).join('<br>');
+    }
+
+    function syncEditorScroll() {
+      const editor = document.getElementById('sql-editor');
+      document.getElementById('line-numbers').scrollTop = editor.scrollTop;
+    }
+
+    function handleEditorKeydown(e) {
+      // Ctrl+Enter or Cmd+Enter runs query
+      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+        e.preventDefault();
+        runStudentQuery();
+        return;
+      }
+      // Tab inserts 2 spaces
+      if (e.key === 'Tab') {
+        e.preventDefault();
+        const el = e.target;
+        const start = el.selectionStart;
+        const end = el.selectionEnd;
+        el.value = el.value.substring(0, start) + '  ' + el.value.substring(end);
+        el.selectionStart = el.selectionEnd = start + 2;
+        updateLineNumbers();
+      }
+    }
+
+    function clearEditor() {
+      const editor = document.getElementById('sql-editor');
+      editor.value = '';
+      updateLineNumbers();
+      saveCurrentDraft();
+    }
+
+    function formatBasicSQL() {
+      const editor = document.getElementById('sql-editor');
+      let sql = editor.value.trim();
+      if (!sql) return;
+      const keywords = ['SELECT', 'FROM', 'WHERE', 'JOIN', 'LEFT JOIN', 'INNER JOIN', 'GROUP BY', 'HAVING', 'ORDER BY', 'LIMIT', 'WITH'];
+      keywords.forEach(kw => {
+        const regex = new RegExp(`\\b${kw}\\b`, 'gi');
+        sql = sql.replace(regex, `\n${kw}`);
+      });
+      editor.value = sql.trim();
+      updateLineNumbers();
+      saveCurrentDraft();
+    }
+
+    // -------------------------------------------------------------------------
+    // 10. MODE SWITCHER & COUNTDOWN TIMER
+    // -------------------------------------------------------------------------
+    function switchMode(mode) {
+      const studentView = document.getElementById('view-student');
+      const instructorView = document.getElementById('view-instructor');
+      const tabStudent = document.getElementById('tab-student');
+      const tabInstructor = document.getElementById('tab-instructor');
+
+      if (mode === 'student') {
+        studentView.classList.remove('hidden');
+        instructorView.classList.add('hidden');
+        instructorView.classList.remove('flex');
+
+        tabStudent.className = 'px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all flex items-center gap-2 bg-slate-800 text-emerald-400 shadow-sm';
+        tabInstructor.className = 'px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all flex items-center gap-2 text-slate-400 hover:text-slate-200';
+
+        renderAll();
+      } else {
+        studentView.classList.add('hidden');
+        instructorView.classList.remove('hidden');
+        instructorView.classList.add('flex');
+
+        tabInstructor.className = 'px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all flex items-center gap-2 bg-slate-800 text-cyan-400 shadow-sm';
+        tabStudent.className = 'px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all flex items-center gap-2 text-slate-400 hover:text-slate-200';
+
+        renderInstructorList();
+      }
+    }
+
+    function updateTestSettings() {
+      testSettings.title = document.getElementById('cfg-title').value.trim() || 'SQL Practical Assessment';
+      testSettings.timerMinutes = Math.max(0, parseInt(document.getElementById('cfg-timer').value, 10) || 0);
+      document.getElementById('test-subtitle').textContent = testSettings.title;
+      persistAll();
+    }
+
+    function startOrResetTimer() {
+      updateTestSettings();
+      if (timerInterval) clearInterval(timerInterval);
+      const badge = document.getElementById('timer-badge');
+
+      if (testSettings.timerMinutes <= 0) {
+        badge.classList.add('hidden');
+        badge.classList.remove('flex');
+        return;
+      }
+
+      remainingSeconds = testSettings.timerMinutes * 60;
+      badge.classList.remove('hidden');
+      badge.classList.add('flex');
+      updateTimerDisplay();
+
+      timerInterval = setInterval(() => {
+        remainingSeconds--;
+        if (remainingSeconds <= 0) {
+          remainingSeconds = 0;
+          clearInterval(timerInterval);
+          updateTimerDisplay();
+          showToast('Time is up! Opening final assessment summary.', 'warning');
+          openSummaryModal();
+        } else {
+          updateTimerDisplay();
+        }
+      }, 1000);
+
+      showToast(`Countdown timer set to ${testSettings.timerMinutes} minutes.`, 'info');
+    }
+
+    function updateTimerDisplay() {
+      const mins = Math.floor(remainingSeconds / 60);
+      const secs = remainingSeconds % 60;
+      document.getElementById('timer-display').textContent = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+    }
+
+    // -------------------------------------------------------------------------
+    // 11. INSTRUCTOR QUESTION BUILDER & CONFIGURATOR
+    // -------------------------------------------------------------------------
+    function renderInstructorList() {
+      const list = document.getElementById('instructor-question-list');
+      const countEl = document.getElementById('instructor-q-count');
+      if (countEl) countEl.textContent = questions.length;
+      list.innerHTML = '';
+
+      const search = (document.getElementById('inst-filter-search')?.value || '').trim().toLowerCase();
+      const mod = document.getElementById('inst-filter-module')?.value || 'ALL';
+
+      const filtered = questions.filter((q, idx) => {
+        const num = q.number || (idx + 1);
+        if (mod !== 'ALL' && q.category !== mod) return false;
+        if (search) {
+          const matchTitle = q.title.toLowerCase().includes(search);
+          const matchNum = String(num) === search || ('#' + num) === search || ('q' + num) === search;
+          if (!matchTitle && !matchNum) return false;
+        }
+        return true;
+      });
+
+      filtered.forEach((q, idx) => {
+        const displayNum = q.number || (idx + 1);
+        const item = document.createElement('div');
+        const isEditing = editingQuestionId === q.id;
+        const isStrict = q.strictOrder !== undefined ? q.strictOrder : q.orderMatters;
+        item.className = `p-3 rounded-xl border transition ${isEditing ? 'bg-slate-850 border-cyan-500/60' : 'bg-slate-950 border-slate-800 hover:border-slate-700'}`;
+
+        item.innerHTML = `
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-mono font-bold text-cyan-400">#${displayNum}</span>
+                <span class="text-xs font-semibold text-white">${escapeHtml(q.title)}</span>
+              </div>
+              <div class="flex flex-wrap items-center gap-1.5 mt-1 text-[11px] text-slate-400 font-mono">
+                <span class="text-indigo-300">${escapeHtml(q.category || 'General')}</span>
+                <span>•</span>
+                <span>${q.difficulty}</span>
+                <span>•</span>
+                <span class="text-emerald-400">${q.points} pts</span>
+                <span>•</span>
+                <span>${isStrict ? 'Strict Order' : 'Any Order'}</span>
+              </div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button onclick="editInstructorQuestion('${q.id}')" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-xs text-slate-200 transition">Edit</button>
+              <button onclick="deleteInstructorQuestion('${q.id}')" class="px-2 py-1 rounded bg-rose-950/50 hover:bg-rose-900/60 text-xs text-rose-400 transition">✕</button>
+            </div>
+          </div>
+        `;
+        list.appendChild(item);
+      });
+    }
+
+    function runFullCurriculumDiagnostics() {
+      const banner = document.getElementById('diagnostic-banner');
+      banner.classList.remove('hidden');
+
+      let passed = 0;
+      const failures = [];
+
+      questions.forEach((q, idx) => {
+        const res = executeReadOnlySafe(q.referenceSQL);
+        if (res.success && res.results && res.results.length > 0 && res.results[0].columns.length > 0) {
+          passed++;
+        } else {
+          failures.push(`#${q.number || idx + 1} (${q.title}): ${res.error || 'Empty result set'}`);
+        }
+      });
+
+      if (failures.length === 0) {
+        banner.className = 'bg-emerald-950/40 border border-emerald-500/40 rounded-xl p-3.5 text-xs text-emerald-200 flex items-center justify-between';
+        banner.innerHTML = `<span>✅ <strong>Diagnostic Passed:</strong> All ${passed} of ${questions.length} reference SQL queries executed cleanly and returned valid result sets.</span>
+          <button onclick="this.parentElement.classList.add('hidden')" class="text-emerald-400 hover:text-white ml-4">Dismiss</button>`;
+      } else {
+        banner.className = 'bg-rose-950/40 border border-rose-500/40 rounded-xl p-3.5 text-xs text-rose-200';
+        banner.innerHTML = `<strong>⚠️ ${failures.length} Query Issue(s) Found:</strong><ul class="list-disc ml-5 mt-1">${failures.map(f => `<li>${escapeHtml(f)}</li>`).join('')}</ul>`;
+      }
+    }
+
+    function prepareNewQuestionForm() {
+      editingQuestionId = null;
+      document.getElementById('builder-form-heading').textContent = 'Create New SQL Challenge';
+      document.getElementById('builder-editing-id').textContent = 'New Question';
+      document.getElementById('inp-title').value = '';
+      document.getElementById('inp-category').value = 'Custom Challenge';
+      document.getElementById('inp-difficulty').value = 'Intermediate';
+      document.getElementById('inp-points').value = '10';
+      document.getElementById('inp-prompt').value = '';
+      document.getElementById('inp-hint').value = '';
+      document.getElementById('inp-order-matters').checked = true;
+      document.getElementById('inp-ref-sql').value = '';
+      document.getElementById('ref-preview-box').classList.add('hidden');
+      renderInstructorList();
+    }
+
+    function editInstructorQuestion(qId) {
+      const q = questions.find(item => item.id === qId);
+      if (!q) return;
+      editingQuestionId = q.id;
+      document.getElementById('builder-form-heading').textContent = 'Edit SQL Challenge';
+      document.getElementById('builder-editing-id').textContent = `ID: ${q.id}`;
+      document.getElementById('inp-title').value = q.title;
+      document.getElementById('inp-category').value = q.category || 'Custom Challenge';
+      document.getElementById('inp-difficulty').value = q.difficulty;
+      document.getElementById('inp-points').value = q.points;
+      document.getElementById('inp-prompt').value = q.prompt;
+      document.getElementById('inp-hint').value = q.hint || '';
+      const isStrict = q.strictOrder !== undefined ? q.strictOrder : q.orderMatters;
+      document.getElementById('inp-order-matters').checked = !!isStrict;
+      document.getElementById('inp-ref-sql').value = q.referenceSQL;
+      document.getElementById('ref-preview-box').classList.add('hidden');
+      renderInstructorList();
+    }
+
+    function deleteInstructorQuestion(qId) {
+      if (questions.length <= 1) {
+        showToast('At least one question must remain in the assessment.', 'warning');
+        return;
+      }
+      questions = questions.filter(q => q.id !== qId);
+      delete solvedStatus[qId];
+      if (editingQuestionId === qId) prepareNewQuestionForm();
+      persistAll();
+      renderAll();
+      showToast('Question removed from assessment.', 'info');
+    }
+
+    function testReferenceSQL() {
+      const sql = document.getElementById('inp-ref-sql').value.trim();
+      const box = document.getElementById('ref-preview-box');
+      const statusEl = document.getElementById('ref-preview-status');
+      const tableEl = document.getElementById('ref-preview-table');
+
+      box.classList.remove('hidden');
+      if (!sql) {
+        statusEl.textContent = 'Please enter a reference SQL query first.';
+        statusEl.className = 'text-xs font-semibold text-amber-400 mb-1';
+        tableEl.innerHTML = '';
+        return null;
+      }
+
+      const res = executeReadOnlySafe(sql);
+      if (!res.success) {
+        statusEl.textContent = `Reference Query Error: ${res.error}`;
+        statusEl.className = 'text-xs font-semibold text-rose-400 mb-1';
+        tableEl.innerHTML = '';
+        return null;
+      }
+
+      if (!res.results.length || !res.results[0].columns.length) {
+        statusEl.textContent = 'Query ran, but returned no columns/rows. Reference queries must be SELECT statements.';
+        statusEl.className = 'text-xs font-semibold text-amber-400 mb-1';
+        tableEl.innerHTML = '';
+        return null;
+      }
+
+      const last = res.results[res.results.length - 1];
+      statusEl.textContent = `✓ Verified! Returned ${last.values.length} rows × ${last.columns.length} columns (${res.elapsed} ms)`;
+      statusEl.className = 'text-xs font-semibold text-emerald-400 mb-2';
+
+      tableEl.innerHTML = `
+        <table class="w-full text-left font-mono text-[11px]">
+          <thead>
+            <tr class="text-cyan-300 border-b border-slate-800">
+              ${last.columns.map(c => `<th class="py-1 px-2">${escapeHtml(c)}</th>`).join('')}
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-800/60 text-slate-300">
+            ${last.values.slice(0, 6).map(r => `<tr>${r.map(v => `<td class="py-1 px-2">${v === null ? 'NULL' : escapeHtml(String(v))}</td>`).join('')}</tr>`).join('')}
+          </tbody>
+        </table>
+        ${last.values.length > 6 ? `<div class="text-[10px] text-slate-500 mt-1">Showing first 6 of ${last.values.length} rows...</div>` : ''}
+      `;
+      return res;
+    }
+
+    function saveInstructorQuestion() {
+      const title = document.getElementById('inp-title').value.trim();
+      const category = document.getElementById('inp-category').value.trim() || 'Custom Challenge';
+      const difficulty = document.getElementById('inp-difficulty').value;
+      const points = Math.max(1, parseInt(document.getElementById('inp-points').value, 10) || 10);
+      const prompt = document.getElementById('inp-prompt').value.trim();
+      const hint = document.getElementById('inp-hint').value.trim();
+      const strictOrder = document.getElementById('inp-order-matters').checked;
+      const referenceSQL = document.getElementById('inp-ref-sql').value.trim();
+
+      if (!title || !prompt || !referenceSQL) {
+        showToast('Title, Prompt, and Reference SQL Query are required.', 'warning');
+        return;
+      }
+
+      // Verify reference SQL against live DB before saving
+      const verified = testReferenceSQL();
+      if (!verified) {
+        showToast('Reference SQL must execute cleanly and return a result set.', 'error');
+        return;
+      }
+
+      if (editingQuestionId) {
+        const idx = questions.findIndex(q => q.id === editingQuestionId);
+        if (idx !== -1) {
+          questions[idx] = { ...questions[idx], title, category, difficulty, points, prompt, hint, strictOrder, referenceSQL };
+          showToast('Question updated and verified!', 'success');
+        }
+      } else {
+        const newNum = questions.length + 1;
+        const newQ = {
+          id: 'q' + newNum + '_' + Date.now(),
+          number: newNum,
+          title,
+          category,
+          difficulty,
+          points,
+          prompt,
+          hint,
+          strictOrder,
+          referenceSQL
+        };
+        questions.push(newQ);
+        showToast('New SQL challenge added to test!', 'success');
+      }
+
+      persistAll();
+      renderAll();
+      prepareNewQuestionForm();
+    }
+
+    function exportTestConfigJSON() {
+      const payload = {
+        exportedAt: new Date().toISOString(),
+        settings: testSettings,
+        questions
+      };
+      downloadFile(JSON.stringify(payload, null, 2), 'sqlforge-test-config.json', 'application/json');
+      showToast('Test configuration exported as JSON.', 'success');
+    }
+
+    function importTestConfigJSON(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = e => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (!Array.isArray(parsed.questions) || parsed.questions.length === 0) {
+            throw new Error('Invalid configuration file: missing questions array.');
+          }
+          questions = parsed.questions;
+          if (parsed.settings) {
+            testSettings = parsed.settings;
+            document.getElementById('cfg-title').value = testSettings.title || '';
+            document.getElementById('cfg-timer').value = testSettings.timerMinutes || 0;
+            document.getElementById('test-subtitle').textContent = testSettings.title || '';
+          }
+          solvedStatus = {};
+          studentDrafts = {};
+          currentQuestionIndex = 0;
+          persistAll();
+          renderAll();
+          showToast(`Imported ${questions.length} questions successfully!`, 'success');
+        } catch (err) {
+          showToast(`Import failed: ${err.message}`, 'error');
+        }
+      };
+      reader.readAsText(file);
+      event.target.value = '';
+    }
+
+    function restoreDefaultQuestions() {
+      questions = JSON.parse(JSON.stringify(DEFAULT_QUESTIONS));
+      solvedStatus = {};
+      studentDrafts = {};
+      activeQuestionIds = null;
+      currentQuestionIndex = 0;
+      const subsetSel = document.getElementById('exam-subset-select');
+      if (subsetSel) subsetSel.value = 'all';
+      persistAll();
+      renderAll();
+      prepareNewQuestionForm();
+      showToast('Restored default 100 SQL questions.', 'info');
+    }
+
+    // -------------------------------------------------------------------------
+    // 12. SCORE SUMMARY REPORT & EXPORT (JSON / CSV / CLIPBOARD)
+    // -------------------------------------------------------------------------
+    function buildReportData() {
+      const studentName = (document.getElementById('lobby-student-name')?.value || '').trim() || 'Anonymous Student';
+      const studentId = (document.getElementById('lobby-student-id')?.value || '').trim() || 'N/A';
+      const visibleList = getVisibleQuestions();
+      const totalPossible = visibleList.reduce((sum, q) => sum + Number(q.points || 0), 0);
+      const passReq = activeExam ? Number(activeExam.passPercentage || 70) : 70;
+
+      let totalEarned = 0;
+      let solvedCount = 0;
+
+      const items = visibleList.map((q, idx) => {
+        const st = solvedStatus[q.id];
+        const passed = !!(st && st.passed);
+        const earned = passed ? Number(q.points || 0) : 0;
+        if (passed) {
+          totalEarned += earned;
+          solvedCount++;
+        }
+        return {
+          questionNumber: idx + 1,
+          bankNumber: q.number || (idx + 1),
+          id: q.id,
+          title: q.title,
+          category: q.category || 'General',
+          difficulty: q.difficulty,
+          status: passed ? 'PASSED' : 'INCORRECT',
+          earnedPoints: earned,
+          maxPoints: Number(q.points || 0),
+          attempts: st ? st.attempts : 0,
+          submittedSQL: st ? st.submittedSQL : (studentDrafts[q.id] || ''),
+          referenceSQL: q.referenceSQL
+        };
+      });
+
+      const percentage = totalPossible > 0 ? Math.round((totalEarned / totalPossible) * 100) : 0;
+      const elapsedSec = examStartTime ? Math.max(1, Math.round((Date.now() - examStartTime) / 1000)) : 0;
+      const mins = Math.floor(elapsedSec / 60);
+      const secs = elapsedSec % 60;
+
+      return {
+        assessmentTitle: activeExam ? activeExam.title : testSettings.title,
+        examCode: activeExam ? activeExam.code : 'PRACTICE',
+        timestamp: new Date().toISOString(),
+        studentName,
+        studentId,
+        totalEarned,
+        totalPossible,
+        percentage,
+        passRequirement: passReq,
+        passedExam: percentage >= passReq,
+        timeTakenFormatted: `${mins}m ${secs}s`,
+        solvedCount,
+        totalQuestions: visibleList.length,
+        items
+      };
+    }
+
+    function openSummaryModal() {
+      const report = buildReportData();
+      displayReportInModal(report);
+    }
+
+    function displayReportInModal(report) {
+      document.getElementById('modal-student-info').textContent = `${report.studentName} (${report.studentId}) • ${report.assessmentTitle} [${report.examCode}]`;
+      document.getElementById('modal-total-score').textContent = `${report.totalEarned} / ${report.totalPossible}`;
+      document.getElementById('modal-percentage').textContent = `${report.percentage}%`;
+      document.getElementById('modal-pass-req').textContent = `${report.passRequirement}%`;
+      document.getElementById('modal-solved-count').textContent = `${report.solvedCount} / ${report.totalQuestions}`;
+      document.getElementById('modal-time-taken').textContent = report.timeTakenFormatted || '—';
+
+      const passBadge = document.getElementById('modal-pass-badge');
+      if (report.passedExam) {
+        passBadge.textContent = 'PASSED';
+        passBadge.className = 'px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+      } else {
+        passBadge.textContent = 'DID NOT PASS';
+        passBadge.className = 'px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-500/20 text-rose-300 border border-rose-500/40';
+      }
+
+      // Module breakdown bars
+      const modMap = {};
+      report.items.forEach(it => {
+        if (!modMap[it.category]) modMap[it.category] = { earned: 0, max: 0 };
+        modMap[it.category].earned += it.earnedPoints;
+        modMap[it.category].max += it.maxPoints;
+      });
+      const modBars = document.getElementById('modal-module-bars');
+      modBars.innerHTML = Object.entries(modMap).map(([cat, val]) => {
+        const pct = val.max > 0 ? Math.round((val.earned / val.max) * 100) : 0;
+        return `
+          <div class="bg-slate-900 border border-slate-800 rounded-lg p-2">
+            <div class="flex justify-between text-[11px] mb-1">
+              <span class="text-slate-300 truncate pr-2">${escapeHtml(cat)}</span>
+              <span class="font-mono text-cyan-300 shrink-0">${val.earned}/${val.max} (${pct}%)</span>
+            </div>
+            <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
+              <div class="h-full bg-gradient-to-r from-emerald-500 to-cyan-400" style="width: ${pct}%"></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      const tbody = document.getElementById('modal-breakdown-body');
+      tbody.innerHTML = report.items.map(item => `
+        <tr class="hover:bg-slate-800/40 align-top">
+          <td class="py-2.5 px-3 font-mono text-slate-400">Q${item.questionNumber}</td>
+          <td class="py-2.5 px-3">
+            <div class="font-medium text-slate-200">${escapeHtml(item.title)}</div>
+            <div class="mt-1 font-mono text-[11px] text-slate-400 bg-slate-950 p-1.5 rounded border border-slate-800/80">
+              <span class="text-slate-500">Your SQL:</span> ${item.submittedSQL ? escapeHtml(item.submittedSQL) : '<em class="text-slate-600">No answer submitted</em>'}
+            </div>
+            ${item.status !== 'PASSED' && item.referenceSQL ? `
+              <div class="mt-1 font-mono text-[11px] text-emerald-300/90 bg-emerald-950/20 p-1.5 rounded border border-emerald-500/20">
+                <span class="text-emerald-500">Reference SQL:</span> ${escapeHtml(item.referenceSQL)}
+              </div>
+            ` : ''}
+          </td>
+          <td class="py-2.5 px-3">
+            ${item.status === 'PASSED'
+              ? '<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">PASSED</span>'
+              : '<span class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-rose-500/15 text-rose-300 border border-rose-500/30">INCORRECT</span>'}
+          </td>
+          <td class="py-2.5 px-3 text-right font-mono font-semibold ${item.status === 'PASSED' ? 'text-emerald-400' : 'text-slate-500'}">
+            ${item.earnedPoints} / ${item.maxPoints}
+          </td>
+        </tr>
+      `).join('');
+
+      document.getElementById('summary-modal').classList.remove('hidden');
+    }
+
+    function closeSummaryModal() {
+      document.getElementById('summary-modal').classList.add('hidden');
+    }
+
+    function downloadReportJSON() {
+      const report = buildReportData();
+      const safeName = report.studentName.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+      downloadFile(JSON.stringify(report, null, 2), `sql-report-${safeName}.json`, 'application/json');
+      showToast('JSON score report downloaded.', 'success');
+    }
+
+    function downloadReportCSV() {
+      const report = buildReportData();
+      const headers = ['Student Name', 'Student ID', 'Question #', 'Title', 'Difficulty', 'Status', 'Earned Points', 'Max Points', 'Attempts', 'Submitted SQL'];
+      const rows = report.items.map(it => [
+        `"${report.studentName.replace(/"/g, '""')}"`,
+        `"${report.studentId.replace(/"/g, '""')}"`,
+        it.questionNumber,
+        `"${it.title.replace(/"/g, '""')}"`,
+        it.difficulty,
+        it.status,
+        it.earnedPoints,
+        it.maxPoints,
+        it.attempts,
+        `"${(it.submittedSQL || '').replace(/"/g, '""').replace(/\n/g, ' ')}"`
+      ]);
+      const csv = [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+      const safeName = report.studentName.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+      downloadFile(csv, `sql-report-${safeName}.csv`, 'text/csv');
+      showToast('CSV score sheet downloaded.', 'success');
+    }
+
+    function copyReportToClipboard() {
+      const r = buildReportData();
+      const lines = [
+        `SQL Assessment Report — ${r.assessmentTitle}`,
+        `Student: ${r.studentName} (ID: ${r.studentId})`,
+        `Score: ${r.totalEarned}/${r.totalPossible} (${r.percentage}%) | Solved: ${r.solvedCount}/${r.totalQuestions}`,
+        `----------------------------------------`,
+        ...r.items.map(it => `Q${it.questionNumber}. ${it.title}: ${it.status} (${it.earnedPoints}/${it.maxPoints} pts)`)
+      ];
+      navigator.clipboard.writeText(lines.join('\n')).then(() => {
+        showToast('Summary report copied to clipboard!', 'success');
+      });
+    }
+
+    // -------------------------------------------------------------------------
+    // 13. UTILITIES
+    // -------------------------------------------------------------------------
+    function downloadFile(content, filename, mimeType) {
+      const blob = new Blob([content], { type: mimeType });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    function escapeHtml(str) {
+      return str
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const colors = {
+        success: 'bg-emerald-950/90 border-emerald-500/50 text-emerald-200',
+        error: 'bg-rose-950/90 border-rose-500/50 text-rose-200',
+        warning: 'bg-amber-950/90 border-amber-500/50 text-amber-200',
+        info: 'bg-slate-900/95 border-cyan-500/40 text-slate-200'
+      };
+      toast.className = `pointer-events-auto px-4 py-2.5 rounded-xl border text-xs font-medium shadow-xl backdrop-blur-md transition-all ${colors[type] || colors.info}`;
+      toast.textContent = message;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        setTimeout(() => toast.remove(), 300);
+      }, 3200);
+    }
+  </script>
+</body>
+</html>

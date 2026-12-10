@@ -1,0 +1,101 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../lib/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  ADMIN
+  INSTRUCTOR
+  STUDENT
+}
+
+enum ExamStatus {
+  DRAFT
+  PUBLISHED
+}
+
+model Profile {
+  id          String   @id
+  email       String   @unique
+  name        String
+  role        Role     @default(STUDENT)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  exams       Exam[]   @relation("ExamAuthor")
+  submissions Submission[]
+}
+
+model Exam {
+  id              String     @id @default(cuid())
+  title           String
+  course          String
+  code            String     @unique
+  durationMinutes Int        @default(0)
+  passPercentage  Int        @default(70)
+  status          ExamStatus @default(DRAFT)
+  authorId        String?
+  author          Profile?   @relation("ExamAuthor", fields: [authorId], references: [id], onDelete: SetNull)
+  questions       Question[]
+  submissions     Submission[]
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+
+  @@index([status])
+  @@index([authorId])
+}
+
+model Question {
+  id           String   @id @default(cuid())
+  examId       String
+  exam         Exam     @relation(fields: [examId], references: [id], onDelete: Cascade)
+  title        String
+  prompt       String
+  category     String
+  difficulty   String
+  points       Int      @default(10)
+  referenceSQL String
+  hint         String?
+  orderMatters Boolean  @default(false)
+  checklist    Json     @default("[]")
+  position     Int      @default(0)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([examId, position])
+}
+
+model QuestionBankItem {
+  id           String   @id @default(cuid())
+  title        String
+  prompt       String
+  category     String
+  difficulty   String
+  points       Int      @default(10)
+  referenceSQL String
+  hint         String?
+  orderMatters Boolean  @default(false)
+  checklist    Json     @default("[]")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([category])
+}
+
+model Submission {
+  id          String   @id @default(cuid())
+  examId      String
+  exam        Exam     @relation(fields: [examId], references: [id], onDelete: Cascade)
+  studentId   String
+  student     Profile  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  score       Int      @default(0)
+  total       Int      @default(0)
+  passed      Boolean  @default(false)
+  submittedAt DateTime @default(now())
+
+  @@index([examId])
+  @@index([studentId])
+}
